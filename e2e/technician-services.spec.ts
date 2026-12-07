@@ -104,6 +104,7 @@ async function setup(page: Page, withPriorFinding = false, failFirstPackage: boo
   const orders: Array<Record<string, unknown>> = []
   const evaluations: Array<Record<string, unknown>> = []
   const deviceCreations: Array<Record<string, unknown>> = []
+  const closures: Array<{ closureNotes?: string[] }> = []
   const reportSends: Array<Record<string, unknown>> = []
   const vehicleCreations: Array<Record<string, unknown>> = []
   const vehicleSelections: Array<string[]> = []
@@ -153,6 +154,21 @@ async function setup(page: Page, withPriorFinding = false, failFirstPackage: boo
       const body = request.postDataJSON() as { deviceId: string }
       const session: TechnicianExecutionSession = { package: current, lock: { token: ids.lock, deviceId: body.deviceId, acquiredAt: current.serverNow } }
       await json(route, session)
+      return
+    }
+    if (path === `/api/technician/services/${ids.service}/signatures/upload-url`) {
+      const { role, contentType } = request.postDataJSON() as { role: string; contentType: string }
+      const storagePath = `services/${ids.service}/signatures/${role.toLowerCase()}/firma.png`
+      await json(route, { storagePath, contentType, url: `https://r2.example.test/${storagePath}` })
+      return
+    }
+    if (path === `/api/technician/services/${ids.service}/finalize`) {
+      const body = request.postDataJSON() as { closureNotes?: string[]; clientName: string; clientStoragePath: string; technicianStoragePath: string }
+      closures.push(body)
+      current = { ...current, service: { ...current.service, estado: 'FINALIZADO' }, closureNotes: body.closureNotes,
+        signatures: { technicianStoragePath: body.technicianStoragePath, technicianUserId: ids.actor,
+          clientStoragePath: body.clientStoragePath, clientName: body.clientName, clientSignedAt: current.serverNow } }
+      await json(route, { package: current })
       return
     }
     if (path === `/api/technician/services/${ids.service}/vehicles` && request.method() === 'POST') {
@@ -218,7 +234,7 @@ async function setup(page: Page, withPriorFinding = false, failFirstPackage: boo
     }
     await json(route, { error: `Unexpected technician endpoint: ${path}` }, 404)
   })
-  return { starts, orders, evaluations, deviceCreations, reportSends, vehicleCreations, vehicleSelections,
+  return { starts, orders, evaluations, deviceCreations, reportSends, vehicleCreations, vehicleSelections, closures,
     get packageReads() { return packageReads } }
 }
 
@@ -616,9 +632,10 @@ test('assigned service contact remains available from its offline prepared packa
   await expect(page.getByRole('link',{name:/Hablar por WhatsApp con/})).toHaveAttribute('href','https://wa.me/573001112233')
 })
 
-test('both full-screen signatures and the closure intention survive offline reload', async ({ page }) => {
+test('closure notes and signatures survive offline reload and synchronize together', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await setup(page)
+  const api = await setup(page)
+  await page.route('https://r2.example.test/**', route => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' } }))
   await page.goto(`/servicios/${ids.service}/trabajo`)
   await page.getByRole('button', { name: 'Iniciar servicio' }).click()
   await page.getByRole('button', { name: 'Cumple', exact: true }).click()
@@ -632,6 +649,21 @@ test('both full-screen signatures and the closure intention survive offline relo
   await page.getByRole('button', { name: 'Cumple', exact: true }).click()
   await expect(page.locator('[aria-label="Guardado"]')).toBeVisible()
   await page.getByRole('navigation', { name: 'Ruta de navegación' }).getByRole('link', { name: 'Cierre' }).click()
+  const notes = page.getByRole('region', { name: 'Observaciones y recomendaciones' })
+  const firstNote = 'Revisar el sello del muelle antes de la próxima visita.'
+  const secondNote = 'Coordinar el ingreso con el supervisor.'
+  await expect(notes.getByRole('textbox')).toHaveCount(0)
+  await notes.getByRole('button', { name: 'Agregar nota' }).click()
+  await expect(notes.getByLabel('Nota 1', { exact: true })).toBeFocused()
+  await notes.getByLabel('Nota 1', { exact: true }).fill(firstNote)
+  await notes.getByRole('button', { name: 'Agregar nota' }).click()
+  await notes.getByLabel('Nota 2', { exact: true }).fill('Borrador que se elimina')
+  await notes.getByRole('button', { name: 'Quitar nota 2' }).click()
+  await notes.getByRole('button', { name: 'Agregar nota' }).click()
+  await notes.getByLabel('Nota 2', { exact: true }).fill(secondNote)
+  await page.reload()
+  await expect(notes.getByLabel('Nota 1', { exact: true })).toHaveValue(firstNote)
+  await expect(notes.getByLabel('Nota 2', { exact: true })).toHaveValue(secondNote)
   for (const label of ['Técnico', 'Responsable del cliente']) {
     await page.getByRole('article').filter({ hasText: label }).getByRole('button', { name: 'Firmar', exact: true }).click()
     await expect(page.getByRole('dialog', { name: `Firma del ${label}` })).toBeVisible()
@@ -659,7 +691,17 @@ test('both full-screen signatures and the closure intention survive offline relo
   await page.reload()
   await expect(page.getByText('Firma guardada')).toHaveCount(2)
   await expect(page.getByRole('button', { name: 'Cierre pendiente' })).toBeDisabled()
+  await expect(notes.getByRole('listitem')).toHaveText([firstNote, secondNote])
+  expect(api.closures).toHaveLength(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true })
+    window.dispatchEvent(new Event('online'))
+  })
+  await expect(page.getByRole('heading', { name: 'Trabajo completado' })).toBeVisible()
+  expect(api.closures).toHaveLength(1)
+  expect(api.closures[0]?.closureNotes).toEqual([firstNote, secondNote])
+  await expect(notes.getByRole('listitem')).toHaveText([firstNote, secondNote])
 })
 
 

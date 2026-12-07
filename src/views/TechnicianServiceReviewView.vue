@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import { ArrowLeft, Banknote, ChevronDown, CircleCheckBig, ClipboardList, FileCheck2, Mail, ShieldCheck } from 'lucide-vue-next'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { ArrowLeft, Banknote, ChevronDown, CircleCheckBig, ClipboardList, FileCheck2, Mail, Plus, ShieldCheck, X } from 'lucide-vue-next'
 import { useNetworkStatus } from '@/composables/useNetworkStatus'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import BaseButton from '@/components/base/BaseButton.vue'
+import BaseIconButton from '@/components/base/BaseIconButton.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
+import BaseTextarea from '@/components/base/BaseTextarea.vue'
 import LoadingSkeleton from '@/components/base/LoadingSkeleton.vue'
 import StatusBadge from '@/components/base/StatusBadge.vue'
 import StatusPanel from '@/components/base/StatusPanel.vue'
@@ -12,9 +14,9 @@ import ServicePage from '@/components/domain/services/ServicePage.vue'
 import TechnicianPaymentDialog from '@/components/domain/services/TechnicianPaymentDialog.vue'
 import SendReportDialog from '@/components/domain/services/SendReportDialog.vue'
 import TechnicianSignaturePad from '@/components/domain/services/TechnicianSignaturePad.vue'
-import { orderedTechnicianAreas, technicianAreaResolved, technicianAreaIssues, technicianConflictDestination, technicianFindingPending } from '@/helpers/technicianServices'
+import { closureNoteLength, closureNoteLimit, orderedTechnicianAreas, technicianAreaResolved, technicianAreaIssues, technicianConflictDestination, technicianFindingPending } from '@/helpers/technicianServices'
 import { vehicleChecklistResolved } from '@/helpers/technicianVehicles'
-import { loadCriterionPhotos } from '@/services/technicianWorkDraftService'
+import { loadClosureNotes, loadCriterionPhotos, saveClosureNotes } from '@/services/technicianWorkDraftService'
 import { useTechnicianServicesStore } from '@/stores/technicianServices'
 import { useTechnicianReportEmailStore } from '@/stores/technicianReportEmails'
 import type { TechnicianMutation } from '@/types/technicianServices'
@@ -44,6 +46,13 @@ const technicianSigned = computed(() => Boolean(signatures.value?.technicianStor
 const clientSigned = computed(() => Boolean(signatures.value?.clientStoragePath || signatures.value?.clientLocalId))
 const finalization = computed(() => services.currentMutations.find(item => item.kind === 'SERVICE_FINALIZE'))
 const finalized = computed(() => packageValue.value?.service.estado === 'FINALIZADO')
+const canEditNotes = computed(() => !finalization.value && packageValue.value?.service.estado === 'EN_PROCESO')
+const savedNotes = computed(() => finalization.value?.closureNotes ?? packageValue.value?.closureNotes ?? [])
+const noteFields = ref<Array<{ id: number; value: string }>>([])
+const notesError = ref('')
+let nextNoteId = 0
+let draftWrite = Promise.resolve()
+onBeforeRouteLeave(() => draftWrite)
 const residential = computed(() => packageValue.value?.service.tipoSede === 'RESIDENCIAL')
 const reinforcement = computed(() => packageValue.value?.service.tipoServicio === 'REFUERZO')
 const simplified = computed(() => residential.value || reinforcement.value)
@@ -123,6 +132,14 @@ onMounted(async () => {
     clientName.value = loaded.signatures?.clientName ?? loaded.service.contactoPrincipalNombre ?? ''
     const actorId = services.currentCache?.actorId
     if (actorId && loaded.service.estado === 'EN_PROCESO') {
+      if (!finalization.value) {
+        try {
+          noteFields.value = (await loadClosureNotes(actorId, serviceId.value))
+            .map(value => ({ id: ++nextNoteId, value }))
+        } catch {
+          notesError.value = 'No se pudieron recuperar las notas guardadas en este celular.'
+        }
+      }
       const drafts = await Promise.all(loaded.areas.filter(area => !area.sinAcceso).map(async area => ({
         areaId: area.id,
         criterionId: Object.keys(await loadCriterionPhotos(actorId, serviceId.value, area.id, area.criterios.map(item => item.id)))[0],
@@ -160,6 +177,35 @@ async function acceptSignature(file: File): Promise<void> {
   } finally { saving.value = false }
 }
 
+function persistNotes(values = noteFields.value.map(note => note.value)): void {
+  const cache = services.currentCache
+  if (!cache) return
+  draftWrite = draftWrite.then(async () => {
+    try {
+      await saveClosureNotes(cache.actorId, cache.serviceId, values)
+      notesError.value = ''
+    } catch {
+      notesError.value = 'No se pudieron guardar las notas en este celular.'
+    }
+  })
+}
+
+async function addNote(): Promise<void> {
+  if (noteFields.value.length >= closureNoteLimit) return
+  const id = ++nextNoteId
+  noteFields.value.push({ id, value: '' })
+  await nextTick()
+  document.getElementById(`closure-note-${id}`)?.focus()
+}
+
+async function removeNote(index: number): Promise<void> {
+  noteFields.value.splice(index, 1)
+  persistNotes()
+  const neighbor = noteFields.value[index] ?? noteFields.value[index - 1]
+  await nextTick()
+  document.getElementById(neighbor ? `closure-note-${neighbor.id}` : 'add-closure-note')?.focus()
+}
+
 async function finish(): Promise<void> {
   saving.value = true
   actionError.value = ''
@@ -168,7 +214,8 @@ async function finish(): Promise<void> {
     // Reuse the persisted requestId (and signatures) on every retry; never queue a second closure.
     const result = finalization.value
       ? await services.retryFinalize(serviceId.value)
-      : await services.finalizeService(serviceId.value, clientName.value)
+      : await services.finalizeService(serviceId.value, clientName.value, noteFields.value.map(note => note.value))
+    if (result === 'synced' || finalization.value) persistNotes([])
     actionMessage.value = result === 'synced' ? 'Servicio finalizado.' : result === 'conflict'
       ? 'Hay un cambio pendiente que impide finalizar. Revisa el detalle antes de continuar.'
       : finalization.value?.error ? 'El cierre sigue guardado. Revisa el error y vuelve a intentar la sincronización.'
@@ -236,6 +283,23 @@ async function finish(): Promise<void> {
           </StatusBadge>
         </button>
       </section>
+      <section v-if="canEditNotes || savedNotes.length" class="closure-notes" aria-labelledby="closure-notes-title">
+        <header class="closure-notes__heading">
+          <div><h2 id="closure-notes-title">Observaciones y recomendaciones</h2><small v-if="canEditNotes">Opcional</small></div>
+          <BaseIconButton v-if="canEditNotes" id="add-closure-note" label="Agregar nota" :disabled="saving || noteFields.length >= closureNoteLimit" @click="addNote">
+            <Plus :size="20" aria-hidden="true" />
+          </BaseIconButton>
+        </header>
+        <div v-for="(note, index) in canEditNotes ? noteFields : []" :key="note.id" class="closure-notes__entry">
+          <BaseTextarea v-model="note.value" :name="`closure-note-${note.id}`" :label="`Nota ${index + 1}`" :rows="2" :maxlength="closureNoteLength" :disabled="saving" @update:model-value="persistNotes()" />
+          <BaseIconButton :label="`Quitar nota ${index + 1}`" :disabled="saving" @click="removeNote(index)"><X :size="17" aria-hidden="true" /></BaseIconButton>
+        </div>
+        <small v-if="canEditNotes && noteFields.length >= closureNoteLimit">Puedes agregar hasta {{ closureNoteLimit }} notas.</small>
+        <p v-if="canEditNotes && notesError" class="closure-notes__error" role="alert">{{ notesError }}</p>
+        <ul v-if="!canEditNotes" class="closure-notes__saved">
+          <li v-for="(note, index) in savedNotes" :key="index">{{ note }}</li>
+        </ul>
+      </section>
       <section v-if="!finalized" class="signature-section" aria-labelledby="signatures-title">
         <div><h2 id="signatures-title">Firmas</h2><p>Ambas son obligatorias para cada servicio.</p></div>
         <article><div><strong>Técnico</strong><span>{{ technicianSigned ? 'Firma guardada' : 'Pendiente' }}</span></div><BaseButton variant="secondary" :disabled="saving || Boolean(finalization)" @click="signatureRole = 'TECHNICIAN'">{{ technicianSigned ? 'Firmar de nuevo' : 'Firmar' }}</BaseButton></article>
@@ -290,6 +354,13 @@ h2 { margin:0; font-size:1rem; }
 .review-email p{font-size:.78rem;color:var(--text-secondary)}
 .review-email__notice{font-size:.78rem;color:var(--text-secondary)}
 .review-email .base-button{width:fit-content}
+.closure-notes { display:grid; gap:.65rem; border:1px solid var(--border); border-radius:var(--radius-lg); background:var(--surface); padding:.8rem 1rem; }
+.closure-notes__heading { display:flex; align-items:center; justify-content:space-between; gap:.45rem; }
+.closure-notes small { color:var(--text-secondary); }
+.closure-notes__entry { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:.25rem; }
+.closure-notes__entry :deep(textarea) { min-height:4rem; }
+.closure-notes__saved { display:grid; gap:.45rem; margin:0; padding-inline-start:1.2rem; overflow-wrap:anywhere; white-space:pre-wrap; }
+.closure-notes__error { margin:0; color:var(--danger); }
 .signature-section { display:grid; gap:1rem; border:1px solid var(--border); border-radius:var(--radius-lg); background:var(--surface); padding:1rem; }
 .signature-section h2, .signature-section p { margin:0; }
 .signature-section p, .signature-section article span { color:var(--text-muted); }

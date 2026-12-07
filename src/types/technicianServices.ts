@@ -240,6 +240,7 @@ export interface TechnicianServicePackage {
   attendedVehicleIds: string[] | null
   /** Unsaved checklist kept on the same device, even across navigation or offline reload. */
   vehicleDraftIds?: string[]
+  closureNotes?: string[]
   signatures: TechnicianServiceSignatures
 }
 
@@ -444,6 +445,7 @@ export interface TechnicianServiceFinalizeMutation extends TechnicianMutationBas
   technicianStoragePath: string | null
   clientStoragePath: string | null
   clientName: string
+  closureNotes?: string[]
 }
 
 export interface TechnicianMediaDraft {

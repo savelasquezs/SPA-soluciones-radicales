@@ -62,9 +62,9 @@ export const saveTechnicianFindingStatus = (serviceId: string, areaId: string, f
 export const saveTechnicianDeviceReview = (serviceId: string, serviceDeviceId: string, requestId: string, deviceId: string, lockToken: string, reviewId: string, version: number, input: TechnicianDeviceReviewInput, photoStoragePath: string | null) =>
   apiRequest<TechnicianDeviceReviewResult>(`${base}/${serviceId}/devices/${serviceDeviceId}/review`, json({ requestId, deviceId, lockToken, reviewId, version, ...input, photoStoragePath }))
 export const finalizeTechnicianService = (serviceId: string, requestId: string, deviceId: string, lockToken: string,
-  technicianStoragePath: string, clientStoragePath: string, clientName: string) =>
+  technicianStoragePath: string, clientStoragePath: string, clientName: string, closureNotes?: string[]) =>
   apiRequest<{ package: TechnicianServicePackage }>(`${base}/${serviceId}/finalize`,
-    json({ requestId, deviceId, lockToken, technicianStoragePath, clientStoragePath, clientName }))
+    json({ requestId, deviceId, lockToken, technicianStoragePath, clientStoragePath, clientName, ...(closureNotes?.length ? { closureNotes } : {}) }))
 
 export const technicianProductSheetUrl=async(serviceId:string,appliedProductId:string):Promise<string> =>
   (await apiRequest<{url:string}>(base+'/'+encodeURIComponent(serviceId)+'/products/'+encodeURIComponent(appliedProductId)+'/technical-sheet')).url

@@ -870,6 +870,7 @@ export async function finalizeTechnicianService(
   technicianStoragePath: string,
   clientStoragePath: string,
   clientName: string,
+  closureNotes: string[] = [],
 ): Promise<{ package: TechnicianServicePackage }> {
   const service = await assignedServiceState(client, userId, serviceId, true)
   if (service.estado !== 'EN_PROCESO') {
@@ -907,8 +908,8 @@ export async function finalizeTechnicianService(
   if (!normalizedClientName || normalizedClientName.length > 200) throw new ApiError(422, 'Indica el nombre de quien firma por el cliente.', 'VALIDATION')
   await client.query(`update public.servicios set estado='FINALIZADO',fin_real=now(),
     firma_tecnico_storage_path=$2,firma_tecnico_usuario_id=$3,
-    firma_cliente_storage_path=$4,firma_cliente_nombre=$5,firma_cliente_at=now()
-    where id=$1`, [serviceId, technicianStoragePath, userId, clientStoragePath, normalizedClientName])
+    firma_cliente_storage_path=$4,firma_cliente_nombre=$5,firma_cliente_at=now(),observaciones_cierre=$6::text[]
+    where id=$1`, [serviceId, technicianStoragePath, userId, clientStoragePath, normalizedClientName, closureNotes])
   await client.query('delete from private.service_execution_locks where service_id=$1', [serviceId])
   await queueServiceCertificates(client, userId, serviceId)
   await audit(client, userId, 'SERVICIO_FINALIZADO', serviceId, { deviceId, clientSigner: normalizedClientName })

@@ -693,8 +693,9 @@ describe('technician services state', () => {
     await store.ensurePackage(serviceId)
     await store.saveSignature(serviceId, 'TECHNICIAN', new File(['tech'], 'firma.png', { type: 'image/png' }))
     await store.saveSignature(serviceId, 'CLIENT', new File(['client'], 'firma.png', { type: 'image/png' }))
-    expect(await store.finalizeService(serviceId, 'Responsable local')).toBe('pending')
-    expect(mutationRecords[0]).toMatchObject({ kind: 'SERVICE_FINALIZE', clientName: 'Responsable local', status: 'PENDING' })
+    expect(await store.finalizeService(serviceId, 'Responsable local', [' Primera nota ', ' ', 'Segunda nota'])).toBe('pending')
+    expect(mutationRecords[0]).toMatchObject({ kind: 'SERVICE_FINALIZE', clientName: 'Responsable local', status: 'PENDING',
+      closureNotes: ['Primera nota', 'Segunda nota'] })
     expect(store.currentPackage?.service.estado).toBe('EN_PROCESO')
   })
 
@@ -725,7 +726,7 @@ describe('technician services state', () => {
     expect(await store.finalizeService(serviceId, 'Responsable')).toBe('synced')
     expect(serviceMedia.uploadTechnicianSignature).toHaveBeenCalledTimes(2)
     expect(api.finalizeTechnicianService).toHaveBeenCalledWith(serviceId, expect.any(String), deviceId, lockToken,
-      expect.stringContaining('/technician/'), expect.stringContaining('/client/'), 'Responsable')
+      expect.stringContaining('/technician/'), expect.stringContaining('/client/'), 'Responsable', undefined)
     expect(store.currentPackage?.service.estado).toBe('FINALIZADO')
   })
 
@@ -753,7 +754,7 @@ describe('technician services state', () => {
     await store.saveSignature(serviceId, 'TECHNICIAN', file)
     await store.saveSignature(serviceId, 'CLIENT', file)
 
-    expect(await store.finalizeService(serviceId, 'Responsable')).toBe('pending')
+    expect(await store.finalizeService(serviceId, 'Responsable', ['Revisar la puerta.'])).toBe('pending')
     const original = mutationRecords.find(item => item.kind === 'SERVICE_FINALIZE')
     expect(original).toMatchObject({ status: 'SENDING', error: 'No se pudo subir la firma.' })
     expect(store.currentPackage?.service.estado).toBe('EN_PROCESO')
@@ -766,7 +767,7 @@ describe('technician services state', () => {
     expect(serviceMedia.uploadTechnicianSignature).toHaveBeenCalledTimes(3)
     expect(api.finalizeTechnicianService).toHaveBeenCalledTimes(1)
     expect(api.finalizeTechnicianService).toHaveBeenCalledWith(serviceId, original?.requestId, deviceId, lockToken,
-      expect.stringContaining('/technician/'), expect.stringContaining('/client/'), 'Responsable')
+      expect.stringContaining('/technician/'), expect.stringContaining('/client/'), 'Responsable', ['Revisar la puerta.'])
   })
 
   it('retries a failed edit created after the queued closure before finalizing with the same IDs', async () => {
@@ -816,7 +817,7 @@ describe('technician services state', () => {
     expect(api.saveTechnicianCriterionEvaluation).toHaveBeenCalledWith(serviceId, earlier.requestId, deviceId, lockToken,
       criterionId, 1, 'C', '', [])
     expect(api.finalizeTechnicianService).toHaveBeenCalledWith(serviceId, closure.requestId, deviceId, lockToken,
-      expect.any(String), expect.any(String), 'Responsable')
+      expect.any(String), expect.any(String), 'Responsable', undefined)
     expect(api.finalizeTechnicianService).toHaveBeenCalledTimes(1)
     expect(mutationRecords).toHaveLength(0)
   })

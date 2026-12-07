@@ -1,4 +1,5 @@
 import { criterionPhotoOwner } from '../../../src/helpers/serviceEvidence'
+import { validServiceClosureNotes } from '../../../src/helpers/technicianServices'
 import { unreferencedFindingPhotos } from './finding-evidence'
 import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -17,7 +18,11 @@ import { technicianProductSheetUrl } from '../service-results/productSheets'
 
 type Environment = { Variables: { identity: Identity } }
 export const technicianServiceRoutes = new Hono<Environment>()
-technicianServiceRoutes.use('*', bodyLimit({ maxSize: 50_000, onError: context => context.json({ error: 'La información enviada supera el tamaño permitido.', code: 'VALIDATION' }, 413) }))
+const oversizedBody = (context: Context) => context.json({ error: 'La información enviada supera el tamaño permitido.', code: 'VALIDATION' }, 413)
+const standardBodyLimit = bodyLimit({ maxSize: 50_000, onError: oversizedBody })
+const closureBodyLimit = bodyLimit({ maxSize: 256_000, onError: oversizedBody })
+technicianServiceRoutes.use('*', (context, next) =>
+  (context.req.method === 'POST' && context.req.path.endsWith('/finalize') ? closureBodyLimit : standardBodyLimit)(context, next))
 
 function id(value: unknown): string {
   if (!isServiceId(value)) throw new ApiError(422, 'El identificador no es válido.', 'VALIDATION')
@@ -146,9 +151,12 @@ technicianServiceRoutes.post('/:id/finalize', async context => {
   const technicianStoragePath = requiredString(payload.technicianStoragePath, 'La firma del Técnico es obligatoria.', 1_000)
   const clientStoragePath = requiredString(payload.clientStoragePath, 'La firma del cliente es obligatoria.', 1_000)
   const clientName = requiredString(payload.clientName, 'Indica el nombre de quien firma por el cliente.', 200)
+  const notes = payload.closureNotes === undefined ? [] : payload.closureNotes
+  if (!validServiceClosureNotes(notes)) throw new ApiError(422, 'Las observaciones y recomendaciones del cierre no son válidas.', 'VALIDATION')
+  const closureNotes = notes.map(note => note.trim())
   assertServiceSignatureStoragePath(technicianStoragePath, serviceId, 'TECHNICIAN')
   assertServiceSignatureStoragePath(clientStoragePath, serviceId, 'CLIENT')
-  const commandPayload = { deviceId, technicianStoragePath, clientStoragePath, clientName }
+  const commandPayload = { deviceId, technicianStoragePath, clientStoragePath, clientName, ...(closureNotes.length ? { closureNotes } : {}) }
   const result = await read(context, (client, technician) => technicianCommand(client, technician.id, requestId, 'SERVICE_FINALIZE', serviceId, null,
     commandPayload, async () => {
       const [technicianExists, clientExists] = await Promise.all([
@@ -157,7 +165,7 @@ technicianServiceRoutes.post('/:id/finalize', async context => {
       ])
       if (!technicianExists || !clientExists) throw new ApiError(422, 'Una firma todavía no está disponible. Vuelve a intentarlo.', 'SIGNATURE_NOT_FOUND')
       return finalizeTechnicianService(client, technician.id, serviceId, deviceId, lockToken,
-        technicianStoragePath, clientStoragePath, clientName)
+        technicianStoragePath, clientStoragePath, clientName, closureNotes)
     }))
   kickServiceJobs()
   return context.json(result)

@@ -1,4 +1,5 @@
 import { isServiceId } from '@/helpers/adminServices'
+import { validServiceClosureNotes } from '@/helpers/technicianServices'
 import { offlineDatabase } from '@/services/offlineDatabase'
 import type { TechnicianMutation } from '@/types/technicianServices'
 
@@ -132,6 +133,7 @@ function validMutation(value: unknown, actorId?: string, serviceId?: string): va
     && (record.technicianStoragePath === null || typeof record.technicianStoragePath === 'string')
     && (record.clientStoragePath === null || typeof record.clientStoragePath === 'string')
     && typeof record.clientName === 'string' && record.clientName.trim().length > 0 && record.clientName.length <= 200
+    && (record.closureNotes === undefined || validServiceClosureNotes(record.closureNotes))
   if (record.kind === 'DEVICE_REVIEW') return isServiceId(record.areaId)
     && isServiceId(record.serviceDeviceId)
     && isServiceId(record.reviewId)

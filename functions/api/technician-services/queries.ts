@@ -59,9 +59,11 @@ async function serviceHeader(client: PoolClient, userId: string, serviceId: stri
   serverNow: string
   canStart: boolean
   startAvailableAt: string
+  closureNotes: string[]
 }> {
-  const { rows } = await client.query<{ service: TechnicianServiceSummary; serverNow: string; canStart: boolean; startAvailableAt: string }>(`select
+  const { rows } = await client.query<{ service: TechnicianServiceSummary; serverNow: string; canStart: boolean; startAvailableAt: string; closureNotes: string[] }>(`select
     ${summaryJson} as service,to_jsonb(now()) #>> '{}' as "serverNow",
+    s.observaciones_cierre as "closureNotes",
     (s.estado='PROGRAMADO' and now() >= s.inicio_programado-interval '1 hour') as "canStart",
     to_jsonb(s.inicio_programado-interval '1 hour') #>> '{}' as "startAvailableAt"
     from public.servicios s join public.sedes se on se.id=s.sede_id join public.negocios n on n.id=se.negocio_id

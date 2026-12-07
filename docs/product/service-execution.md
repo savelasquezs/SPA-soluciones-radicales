@@ -213,6 +213,8 @@ La firma del Técnico y la firma del responsable del cliente pertenecen al Servi
 
 Al pulsar Firmar, el lienzo ocupa la pantalla completa para facilitar el trazo en celular. Incluye acciones visibles para borrar, cancelar y aceptar; aceptar conserva la firma durablemente antes de salir.
 
+Antes de firmar, el Técnico puede agregar varias **Observaciones y recomendaciones** generales mediante el botón «+». El borrador queda guardado en el celular y se sincroniza con las firmas al finalizar. Las notas vacías se omiten y las guardadas se pueden consultar al volver al cierre finalizado.
+
 Un Servicio Principal está completo cuando:
 
 - cada Área quedó evaluada con todos sus criterios y Puestos de monitoreo, o se resolvió como Área sin acceso con descripción y fotografía;

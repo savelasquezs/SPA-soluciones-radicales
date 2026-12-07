@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { isExactAreaPermutation, sortTechnicianServices, technicianAreaResolved, technicianDevicePhotoRequired } from '@/helpers/technicianServices'
+import { isExactAreaPermutation, sortTechnicianServices, technicianAreaResolved, technicianDevicePhotoRequired, validServiceClosureNotes } from '@/helpers/technicianServices'
 import { vehicleChecklistResolved } from '@/helpers/technicianVehicles'
 import { useAuthStore } from '@/stores/auth'
 import { claimTechnicianService, createTechnicianVehicle, saveTechnicianVehicleSelection, createTechnicianSiteArea, createTechnicianDevice, createTechnicianFinding, fetchTechnicianPackage, fetchTechnicianServices, finalizeTechnicianService, saveTechnicianAreaAccess, saveTechnicianAreaOrder, saveTechnicianCriterionEvaluation, saveTechnicianDeviceReview, saveTechnicianFindingStatus, startTechnicianService } from '@/services/servicesService'
@@ -741,13 +741,13 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
             const clientStoragePath = finalization.clientStoragePath
             if (!technicianStoragePath || !clientStoragePath) throw new Error('Las firmas no están listas para sincronizar.')
             const result = await finalizeTechnicianService(serviceId, finalization.requestId, finalization.deviceId,
-              finalization.lockToken, technicianStoragePath, clientStoragePath, finalization.clientName)
+              finalization.lockToken, technicianStoragePath, clientStoragePath, finalization.clientName, finalization.closureNotes)
+            await persistPackage(result.package, { lock: null })
             await deleteTechnicianMutation(finalization)
             await Promise.all([
               deleteTechnicianMedia(finalization.actorId, finalization.technicianMediaId),
               deleteTechnicianMedia(finalization.actorId, finalization.clientMediaId),
             ])
-            await persistPackage(result.package, { lock: null })
             records.value = sortTechnicianServices(records.value.map(record => record.id === serviceId ? result.package.service : record))
           } else {
             let reviewOperation = sending as TechnicianDeviceReviewMutation
@@ -1757,7 +1757,7 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
     if (previousId) await deleteTechnicianMedia(actorId(), previousId)
   }
 
-  async function finalizeService(serviceId: string, clientName: string): Promise<'synced' | 'pending' | 'conflict'> {
+  async function finalizeService(serviceId: string, clientName: string, notes: string[] = []): Promise<'synced' | 'pending' | 'conflict'> {
     const cache = caches.value[serviceId]
     if (!cache || cache.package.service.estado !== 'EN_PROCESO' || !cache.lock) throw new Error('Este celular no puede finalizar el servicio.')
     if (!cache.package.areas.every(area => technicianAreaResolved(area, serviceId))) throw new Error('Completa todas las Áreas antes de finalizar.')
@@ -1773,6 +1773,8 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
     if (!technicianMediaId || !clientMediaId) throw new Error('Acepta las dos firmas antes de finalizar.')
     const normalizedName = clientName.trim()
     if (!normalizedName || normalizedName.length > 200) throw new Error('Indica el nombre de quien firma por el cliente.')
+    const closureNotes = notes.map(note => note.trim()).filter(Boolean)
+    if (!validServiceClosureNotes(closureNotes)) throw new Error('Revisa la cantidad y el tamaño de las notas del cierre.')
     const existing = await reloadMutations(serviceId)
     const queued = existing.find((item): item is TechnicianServiceFinalizeMutation => item.kind === 'SERVICE_FINALIZE')
     if (queued) return queued.status === 'CONFLICT' ? 'conflict' : onlineNow() ? syncPending(serviceId) : 'pending'
@@ -1781,6 +1783,7 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
       schemaVersion: 1, kind: 'SERVICE_FINALIZE', requestId: crypto.randomUUID(), actorId: actorId(), serviceId,
       deviceId: cache.deviceId, lockToken: cache.lock.token, status: 'PENDING', createdAt: now, updatedAt: now, error: null,
       technicianMediaId, clientMediaId, technicianStoragePath: null, clientStoragePath: null, clientName: normalizedName,
+      ...(closureNotes.length ? { closureNotes } : {}),
     })
     await reloadMutations(serviceId)
     return onlineNow() ? syncPending(serviceId) : 'pending'

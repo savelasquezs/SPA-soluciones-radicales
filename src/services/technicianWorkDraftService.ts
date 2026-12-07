@@ -1,4 +1,5 @@
 import { isServiceId } from '@/helpers/adminServices'
+import { closureNoteLength, closureNoteLimit } from '@/helpers/technicianServices'
 async function database() { return (await import('@/services/offlineDatabase')).offlineDatabase }
 
 // Borradores que todavía no admiten una operación remota (p. ej., una observación sin C/CP/NC/NA).
@@ -46,4 +47,24 @@ export async function clearAreaAccessDraft(actorId: string, serviceId: string, a
 export async function loadCriterionPhotos(actorId: string, serviceId: string, areaId: string, ids: string[]): Promise<Record<string, File[]>> {
   const drafts = await loadCriterionDrafts(actorId, serviceId, areaId, ids)
   return Object.fromEntries(Object.entries(drafts).flatMap(([id, draft]) => draft.photos?.length ? [[id, draft.photos]] : []))
+}
+
+function closureNotesKey(actorId: string, serviceId: string): string {
+  if (!isServiceId(actorId) || !isServiceId(serviceId)) throw new Error('El contexto del borrador no es válido.')
+  return `technician-work:${actorId}:${serviceId}:closure-notes`
+}
+
+export async function loadClosureNotes(actorId: string, serviceId: string): Promise<string[]> {
+  const value: unknown = await (await database()).get('drafts', closureNotesKey(actorId, serviceId))
+  return Array.isArray(value) ? value.filter((note): note is string => typeof note === 'string' && Boolean(note.trim()))
+    .slice(0, closureNoteLimit).map(note => note.slice(0, closureNoteLength)) : []
+}
+
+export async function saveClosureNotes(actorId: string, serviceId: string, notes: string[]): Promise<void> {
+  const db = await database()
+  const storageKey = closureNotesKey(actorId, serviceId)
+  const values = notes.filter(note => note.trim()).slice(0, closureNoteLimit)
+    .map(note => note.slice(0, closureNoteLength))
+  if (values.length) await db.put('drafts', values, storageKey)
+  else await db.delete('drafts', storageKey)
 }

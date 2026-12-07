@@ -2,6 +2,14 @@ import type { RouteLocationRaw } from 'vue-router'
 import type { DeviceState, TechnicianArea, TechnicianMutation, TechnicianPackageCache, TechnicianServiceSummary } from '../types/technicianServices'
 import { compareServiceHistory } from './adminServices'
 
+export const closureNoteLimit = 20
+export const closureNoteLength = 2_000
+
+export function validServiceClosureNotes(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length <= closureNoteLimit
+    && value.every(note => typeof note === 'string' && note.trim().length > 0 && note.length <= closureNoteLength && !note.includes('\0'))
+}
+
 export function technicianConflictDestination(conflict: TechnicianMutation): RouteLocationRaw {
   const params = { id: conflict.serviceId }
   if (conflict.kind === 'AREA_ORDER') return { name: 'technician-service-area-order', params }
