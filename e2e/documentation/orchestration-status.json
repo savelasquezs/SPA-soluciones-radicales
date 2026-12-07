@@ -162,7 +162,20 @@
       "id": "clientes-gestion-vehiculos-v1",
       "title": "Gestión de vehículos",
       "scope": "Registro, edición, estados, certificados históricos",
-      "status": "pending"
+      "status": "recording",
+      "branch": "video/clientes-gestion-vehiculos-v1",
+      "commit": "84223bde16b2146af3575b0b9d04c98710ed891c",
+      "runId": 47826347134,
+      "runUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47826347134",
+      "audit": {
+        "base": "1633280e484bf22023ab662d7f37691e3e986f6f",
+        "evidence": [
+          "src/components/domain/clients/SiteVehiclesPanel.vue",
+          "docs/product/site-vehicles.md",
+          "Rama histórica video/clientes-vehiculos-v1",
+          "Grabación local de Playwright superada con datos ficticios"
+        ]
+      }
     },
     {
       "order": 6,
