@@ -370,7 +370,7 @@
       "id": "servicios-programacion-v1",
       "title": "Programación de servicios",
       "scope": "Principal, refuerzo, residencial, técnicos, productos, precios y duración",
-      "status": "recording",
+      "status": "candidate_validated",
       "branch": "video/servicios-programacion-v1",
       "commit": "13c1251c7f29fec004335e8de86f2ea68734a93e",
       "runId": 47828214399,
@@ -390,14 +390,36 @@
           "e2e/admin-services.spec.ts",
           "Prueba local superada con Principal, Refuerzo y Casa; capa de subtítulos comprobada en Chromium"
         ]
-      }
+      },
+      "artifactId": 16064695122,
+      "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47828214399/artifacts/16064695122",
+      "artifactSha256": "3f9a091862f2d6fe0d47376fddde230c6ec8a373e408ec8cebadb2e4d31fa64e",
+      "expiresAt": "2027-01-06T13:18:17Z",
+      "durationSeconds": 100.44,
+      "resolution": "1920x1080",
+      "codecs": "H.264 + AAC",
+      "note": "GitHub Actions y FFprobe validaron el MP4. El ZIP fue cotejado por SHA-256. La prueba del cursor y subtítulos confirmó que sobreviven al cierre de diálogos y se retiran para el cierre final.",
+      "editorialReview": "pending"
     },
     {
       "order": 8,
       "id": "servicios-agenda-v1",
       "title": "Gestión de agenda",
       "scope": "Vistas, filtros, cruces, reprogramación y cancelación",
-      "status": "pending"
+      "status": "recording",
+      "branch": "video/servicios-agenda-v1",
+      "commit": "60becdd2bf201171b52b33a7760df3e90603d44d",
+      "runId": 47829162696,
+      "runUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47829162696",
+      "audit": {
+        "base": "1633280e484bf22023ab662d7f37691e3e986f6f",
+        "evidence": [
+          "docs/product/service-scheduling.md",
+          "src/views/AdminServicesView.vue",
+          "src/components/domain/services/ServiceConflictResolver.vue",
+          "Playwright pasó con cruce, reprogramación, cancelación e historial"
+        ]
+      }
     },
     {
       "order": 9,
