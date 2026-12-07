@@ -724,7 +724,31 @@
       "artifactId": 16065963199,
       "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47834568303/artifacts/16065963199",
       "artifactSha256": "15f544f0fbe5be9f8886499a73dfb0131d347c07ce62b35b6d8a1188fb0412d0",
-      "editorialReview": "pending"
+      "editorialReview": "verified",
+      "privateBackup": {
+        "bucket": "sr-documentation-candidates",
+        "archiveKey": "candidates/tecnico-puestos-monitoreo-v1/artifact.zip",
+        "archiveSha256": "15f544f0fbe5be9f8886499a73dfb0131d347c07ce62b35b6d8a1188fb0412d0",
+        "archiveVerified": true,
+        "additionalVerified": [
+          "subtitles.srt",
+          "narration.json",
+          "validation.json"
+        ]
+      },
+      "publicMedia": {
+        "bucket": "sr-documentation-media",
+        "verified": true,
+        "key": "manual/tecnico-puestos-monitoreo/v1/tecnico-puestos-monitoreo-v1.mp4",
+        "url": "https://pub-2559f81105d04a23a042fba8f4f13697.r2.dev/manual/tecnico-puestos-monitoreo/v1/tecnico-puestos-monitoreo-v1.mp4"
+      },
+      "mintlify": {
+        "path": "operacion/puestos-monitoreo",
+        "status": "merged_pending_deploy",
+        "pullRequest": "https://github.com/savelasquezs/docs/pull/30",
+        "commit": "796002124ea212e679b2d4efb4c51c7a3f059fd3"
+      },
+      "editorialNotes": "Demostración de las funciones vigentes. La asociación de productos de cebo figura como bloqueada en audit.subfeatures, con evidencia y checklist."
     },
     {
       "order": 14,
