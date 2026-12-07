@@ -36,8 +36,9 @@ describe('TechnicianDeviceReviewEditor', () => {
     expect(wrapper.emitted('save')).toBeUndefined()
 
     const photo = new File(['photo'], 'dano.jpg', { type: 'image/jpeg' })
-    Object.defineProperty(wrapper.findAll('input[type="file"]')[0]!.element, 'files', { configurable: true, value: [photo] })
-    await wrapper.findAll('input[type="file"]')[0]!.trigger('change')
+    const gallery = wrapper.find('input[type="file"]:not([capture])')
+    Object.defineProperty(gallery.element, 'files', { configurable: true, value: [photo] })
+    await gallery.trigger('change')
     await wrapper.findAll('button').find(button => button.text() === 'Guardar puesto de monitoreo')!.trigger('click')
     expect(wrapper.emitted('save')?.[0]).toEqual([expect.objectContaining({
       estadoObservado: 'DANADO',

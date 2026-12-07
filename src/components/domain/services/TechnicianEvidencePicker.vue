@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { Camera, Images, RotateCcw, X } from 'lucide-vue-next'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { Camera, Images, X } from 'lucide-vue-next'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseDialog from '@/components/base/BaseDialog.vue'
 import BaseField from '@/components/base/BaseField.vue'
@@ -25,26 +25,24 @@ const cameraOpen = ref(false)
 const viewerOpen = ref(false)
 const viewerIndex = ref(0)
 const viewerEditing = ref(false)
-const cameraEditing = ref(false)
 const capturedFile = ref<File | null>(null)
 const cameraError = ref('')
 const previewUrls = new Map<string, string>()
-let stream: MediaStream | null = null
+const stream = shallowRef<MediaStream | null>(null)
 
 const viewerFile = computed(() => props.modelValue[viewerIndex.value] ?? null)
 
 watch(capturedFile, async file => {
-  if (!file && cameraOpen.value && stream) {
+  if (!file && cameraOpen.value && stream.value) {
     await nextTick()
-    if (video.value) { video.value.srcObject = stream; await video.value.play().catch(() => { cameraError.value = 'No se pudo reanudar la cámara.' }) }
+    if (video.value) { video.value.srcObject = stream.value; await video.value.play().catch(() => { cameraError.value = 'No se pudo reanudar la cámara.' }) }
   }
 })
 
 watch(() => props.modelValue.map(fileKey).join('|'), () => {
   const retained = new Set(props.modelValue.map(fileKey))
-  const capturedKey = capturedFile.value ? fileKey(capturedFile.value) : null
   for (const [key, url] of previewUrls) {
-    if (retained.has(key) || key === capturedKey) continue
+    if (retained.has(key)) continue
     URL.revokeObjectURL(url)
     previewUrls.delete(key)
   }
@@ -78,11 +76,20 @@ function mergeFiles(files: File[]): File[] {
   return [...current.values()]
 }
 
-function select(event: Event): void {
-  const selected = Array.from((event.target as HTMLInputElement).files ?? [])
+function selectFromGallery(event: Event): void {
+  const input = event.target as HTMLInputElement
+  const selected = Array.from(input.files ?? [])
+  input.value = ''
   if (selected.length) emit('update:modelValue', mergeFiles(selected))
-  if (cameraInput.value) cameraInput.value.value = ''
-  if (galleryInput.value) galleryInput.value.value = ''
+}
+
+function reviewNativeCapture(event: Event): void {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file || props.disabled || props.modelValue.length >= props.max) return
+  capturedFile.value = file
+  cameraOpen.value = true
 }
 
 function remove(index: number): void {
@@ -111,34 +118,36 @@ async function openCamera(): Promise<void> {
     return
   }
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+    stream.value = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
     cameraOpen.value = true
     await nextTick()
     if (video.value) {
-      video.value.srcObject = stream
+      video.value.srcObject = stream.value
       await video.value.play()
     }
   } catch {
-    stopCamera()
+    closeCamera()
     cameraInput.value?.click()
   }
 }
 
 function capture(): void {
-  if (!video.value || !video.value.videoWidth || !video.value.videoHeight) {
+  const frame = video.value
+  if (!frame?.videoWidth || !frame.videoHeight) {
     cameraError.value = 'La cámara todavía no está lista.'
     return
   }
   const canvas = document.createElement('canvas')
-  canvas.width = video.value.videoWidth
-  canvas.height = video.value.videoHeight
+  canvas.width = frame.videoWidth
+  canvas.height = frame.videoHeight
   const context = canvas.getContext('2d')
   if (!context) {
     cameraError.value = 'No fue posible preparar la fotografía.'
     return
   }
-  context.drawImage(video.value, 0, 0, canvas.width, canvas.height)
+  context.drawImage(frame, 0, 0, canvas.width, canvas.height)
   canvas.toBlob(blob => {
+    if (!cameraOpen.value || video.value !== frame || capturedFile.value) return
     if (!blob) {
       cameraError.value = 'No fue posible capturar la fotografía.'
       return
@@ -149,31 +158,25 @@ function capture(): void {
 }
 
 function retake(): void {
-  cameraEditing.value = false
-  if (capturedFile.value) {
-    const key = fileKey(capturedFile.value)
-    const url = previewUrls.get(key)
-    if (url) URL.revokeObjectURL(url)
-    previewUrls.delete(key)
+  if (stream.value) {
+    capturedFile.value = null
+    return
   }
-  capturedFile.value = null
+  closeCamera()
+  cameraInput.value?.click()
 }
 
-function useCaptured(takeAnother: boolean): void {
-  if (!capturedFile.value) return
-  cameraEditing.value = false
-  const next = mergeFiles([capturedFile.value])
+function useCaptured(file: File, takeAnother: boolean): void {
+  if (!capturedFile.value || props.disabled || props.modelValue.length >= props.max) return
+  const next = mergeFiles([file])
   emit('update:modelValue', next)
-  capturedFile.value = null
-  if (takeAnother && next.length < props.max) return
-  cameraOpen.value = false
-  stopCamera()
+  if (takeAnother && next.length < props.max) retake()
+  else closeCamera()
 }
 
 function stopCamera(): void {
-  cameraEditing.value = false
-  for (const track of stream?.getTracks() ?? []) track.stop()
-  stream = null
+  for (const track of stream.value?.getTracks() ?? []) track.stop()
+  stream.value = null
   if (video.value) video.value.srcObject = null
   capturedFile.value = null
   cameraError.value = ''
@@ -182,11 +185,6 @@ function stopCamera(): void {
 function saveViewerEdit(updated: File): void {
   emit('update:modelValue', props.modelValue.map((item, index) => index === viewerIndex.value ? updated : item))
   viewerEditing.value = false
-}
-
-function saveCapturedEdit(updated: File): void {
-  capturedFile.value = updated
-  cameraEditing.value = false
 }
 
 function closeCamera(): void {
@@ -218,7 +216,7 @@ function closeCamera(): void {
         :disabled="disabled"
         :aria-invalid="Boolean(error)"
         :aria-describedby="describedBy"
-        @change="select"
+        @change="reviewNativeCapture"
       />
       <input
         :id="`${name}-gallery`"
@@ -231,7 +229,7 @@ function closeCamera(): void {
         :disabled="disabled"
         :aria-invalid="Boolean(error)"
         :aria-describedby="describedBy"
-        @change="select"
+        @change="selectFromGallery"
       />
       <ul v-if="modelValue.length" class="evidence-picker__previews">
         <li v-for="(file, index) in modelValue" :key="fileKey(file)">
@@ -254,20 +252,20 @@ function closeCamera(): void {
     </template>
   </BaseDialog>
 
-  <BaseDialog :model-value="cameraOpen" title="Tomar fotografía" description="Revisa la imagen antes de agregarla." :close-on-escape="false" @update:model-value="value => { if (!value) closeCamera() }">
-    <TechnicianPhotoEditor v-if="capturedFile && cameraEditing" :file="capturedFile" @save="saveCapturedEdit" @cancel="cameraEditing = false" />
-    <div v-else class="camera-capture">
-      <video v-if="!capturedFile" ref="video" autoplay playsinline muted />
-      <img v-else :src="previewUrl(capturedFile)" alt="Fotografía capturada" />
+  <BaseDialog :model-value="cameraOpen" :title="capturedFile ? 'Revisar fotografía' : 'Tomar fotografía'" @update:model-value="value => { if (!value) closeCamera() }">
+    <TechnicianPhotoEditor
+      v-if="capturedFile"
+      :file="capturedFile"
+      cancel-label="Repetir"
+      :save-another="Boolean(stream) && modelValue.length + 1 < max"
+      @save="useCaptured"
+      @cancel="retake"
+    />
+    <div v-else-if="cameraOpen" class="camera-capture">
+      <video ref="video" autoplay playsinline muted />
       <p v-if="cameraError" role="alert">{{ cameraError }}</p>
       <div class="camera-capture__actions">
-        <BaseButton v-if="!capturedFile" @click="capture"><Camera :size="18" aria-hidden="true" />Capturar</BaseButton>
-        <template v-else>
-          <BaseButton variant="secondary" @click="retake"><RotateCcw :size="18" aria-hidden="true" />Repetir</BaseButton>
-          <BaseButton variant="secondary" @click="cameraEditing = true">Dibujar o recortar</BaseButton>
-          <BaseButton @click="useCaptured(false)">Usar foto</BaseButton>
-          <BaseButton v-if="modelValue.length + 1 < max" variant="secondary" @click="useCaptured(true)">Usar y tomar otra</BaseButton>
-        </template>
+        <BaseButton @click="capture"><Camera :size="18" aria-hidden="true" />Capturar</BaseButton>
       </div>
     </div>
   </BaseDialog>
@@ -287,7 +285,7 @@ function closeCamera(): void {
  .evidence-picker__viewer-actions { display:flex; justify-content:flex-end; padding-top:.5rem; }
 .evidence-viewer { display:block; width:100%; max-height:70dvh; object-fit:contain; border-radius:var(--radius); background:#000; }
 .camera-capture { display:grid; gap:0.85rem; }
-.camera-capture video, .camera-capture img { display:block; width:100%; max-height:62dvh; aspect-ratio:3/4; object-fit:cover; border-radius:var(--radius); background:#000; }
+.camera-capture video { display:block; width:100%; max-height:62dvh; aspect-ratio:3/4; object-fit:cover; border-radius:var(--radius); background:#000; }
 .camera-capture p { margin:0; color:var(--danger); font-size:0.8125rem; }
 .camera-capture__actions { display:grid; gap:0.55rem; }
 @media (min-width:560px) { .camera-capture__actions { display:flex; flex-wrap:wrap; justify-content:flex-end; } }

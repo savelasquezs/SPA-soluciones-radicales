@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { Crop, Pencil, RotateCcw, Save, X } from 'lucide-vue-next'
 import BaseButton from '@/components/base/BaseButton.vue'
 
-const props = defineProps<{ file: File }>()
-const emit = defineEmits<{ save: [file: File]; cancel: [] }>()
+const props = withDefaults(defineProps<{
+  file: File
+  cancelLabel?: string
+  saveAnother?: boolean
+}>(), { cancelLabel: 'Cancelar', saveAnother: false })
+const emit = defineEmits<{ save: [file: File, takeAnother: boolean]; cancel: [] }>()
 type Point = { x: number; y: number }
 type Selection = { from: Point; to: Point }
 
@@ -16,6 +20,8 @@ const strokes = ref<Point[][]>([])
 const selected = ref<Selection | null>(null)
 let source: HTMLCanvasElement | null = null
 let active = false
+let cropped = false
+const canSave = computed(() => !busy.value && source !== null)
 
 function render(): void {
   const canvas = surface.value
@@ -54,6 +60,7 @@ function render(): void {
 async function load(): Promise<void> {
   error.value = ''
   busy.value = true
+  source = null
   let url = ''
   try {
     url = URL.createObjectURL(props.file)
@@ -86,6 +93,7 @@ function point(event: PointerEvent): Point {
 }
 function start(event: PointerEvent): void {
   if (!source || !surface.value || busy.value) return
+  error.value = ''
   active = true
   surface.value.setPointerCapture(event.pointerId)
   const origin = point(event)
@@ -105,36 +113,42 @@ function undo(): void {
   else strokes.value = strokes.value.slice(0, -1)
   render()
 }
-function applyCrop(): void {
-  if (!source || !selected.value || !surface.value) return
+function applyCrop(): boolean {
+  if (!source || !selected.value || !surface.value) return false
   const { from, to } = selected.value
   const left = Math.round(Math.min(from.x, to.x)), top = Math.round(Math.min(from.y, to.y))
   const width = Math.round(Math.abs(from.x - to.x)), height = Math.round(Math.abs(from.y - to.y))
-  if (width < 20 || height < 20) { error.value = 'Selecciona un área más grande para recortar.'; return }
-  const cropped = document.createElement('canvas')
-  cropped.width = width
-  cropped.height = height
+  if (width < 20 || height < 20) { error.value = 'Selecciona un área más grande para recortar.'; return false }
+  const croppedCanvas = document.createElement('canvas')
+  croppedCanvas.width = width
+  croppedCanvas.height = height
   selected.value = null
   render()
-  cropped.getContext('2d')?.drawImage(surface.value, left, top, width, height, 0, 0, width, height)
-  source = cropped
+  croppedCanvas.getContext('2d')?.drawImage(surface.value, left, top, width, height, 0, 0, width, height)
+  source = croppedCanvas
+  cropped = true
   strokes.value = []
   mode.value = 'DRAW'
   error.value = ''
   render()
+  return true
 }
-function save(): void {
+function save(takeAnother = false): void {
   if (!source || !surface.value || busy.value) return
+  if (selected.value && !applyCrop()) return
+  if (!cropped && !strokes.value.length) {
+    emit('save', props.file, takeAnother)
+    return
+  }
   busy.value = true
-  selected.value = null
-  render()
   surface.value.toBlob(blob => {
     busy.value = false
     if (!blob) { error.value = 'No se pudo guardar la fotografía editada.'; return }
-    emit('save', new File([blob], `evidencia-editada-${Date.now()}.jpg`, { type: 'image/jpeg', lastModified: Date.now() }))
+    emit('save', new File([blob], `evidencia-editada-${Date.now()}.jpg`, { type: 'image/jpeg', lastModified: Date.now() }), takeAnother)
   }, 'image/jpeg', 0.9)
 }
 function reset(): void {
+  cropped = false
   strokes.value = []
   selected.value = null
   mode.value = 'DRAW'
@@ -158,8 +172,9 @@ onMounted(() => { void load() })
     <div class="photo-editor__actions">
       <BaseButton v-if="selected" size="compact" variant="secondary" @click="applyCrop"><Crop :size="16" />Aplicar recorte</BaseButton>
       <BaseButton size="compact" variant="ghost" :disabled="busy" @click="reset"><RotateCcw :size="16" />Restablecer</BaseButton>
-      <BaseButton size="compact" variant="secondary" @click="emit('cancel')"><X :size="16" />Cancelar</BaseButton>
-      <BaseButton size="compact" :loading="busy" :disabled="busy || Boolean(error)" @click="save"><Save :size="16" />Guardar foto</BaseButton>
+      <BaseButton size="compact" variant="secondary" @click="emit('cancel')"><X :size="16" />{{ cancelLabel }}</BaseButton>
+      <BaseButton v-if="saveAnother" size="compact" variant="secondary" :disabled="!canSave" @click="save(true)">Guardar y tomar otra</BaseButton>
+      <BaseButton size="compact" :loading="busy" :disabled="!canSave" @click="save()"><Save :size="16" />Guardar foto</BaseButton>
     </div>
   </div>
 </template>

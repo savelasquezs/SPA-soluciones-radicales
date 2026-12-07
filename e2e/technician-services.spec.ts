@@ -439,7 +439,7 @@ test('a device review and its condition photo survive an offline reload', async 
   await page.getByLabel('Cantidad · Cucaracha').fill('4')
   await page.locator('details.device-notes > summary').click()
   await page.getByLabel('Observaciones del puesto').fill('Base desprendida')
-  await page.locator('.workspace-panel[aria-labelledby="points-title"] input[type="file"][capture="environment"]').setInputFiles({ name: 'dispositivo-danado.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('synthetic-device-photo') })
+  await page.locator('.workspace-panel[aria-labelledby="points-title"] input[type="file"]:not([capture])').setInputFiles({ name: 'dispositivo-danado.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('synthetic-device-photo') })
   await page.getByRole('button', { name: 'Guardar puesto de monitoreo' }).click()
   await expect(page.getByText('Guardado local', { exact: true })).toBeVisible()
   await page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }))
@@ -526,7 +526,7 @@ test('a prior finding can be closed only with evidence and survives offline relo
   await expect(findings.getByText('Para cerrar el hallazgo debes adjuntar una fotografía.')).toBeVisible()
   await findings.locator('.finding-review').getByRole('button', { name: /Observación/ }).click()
   await findings.getByLabel('Observación de la visita').fill('Paso sellado')
-  await findings.locator('.finding-review input[type="file"][capture="environment"]').setInputFiles({ name: 'cierre.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('synthetic-closure-photo') })
+  await findings.locator('.finding-review input[type="file"]:not([capture])').setInputFiles({ name: 'cierre.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('synthetic-closure-photo') })
   await findings.getByRole('button', { name: 'Guardar revisión' }).click()
   await expect(findings.getByText('Revisado en esta visita · Cerrado')).toBeVisible()
   await page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }))
@@ -851,6 +851,68 @@ test('vehicle fleet: a drafted plate persists offline across reload and syncs wh
   expect(api.vehicleSelections[0]).toEqual([fleet[0]!.id])
 })
 
+
+async function evidencePhoto(page: Page) {
+  const base64 = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 160
+    canvas.height = 120
+    const context = canvas.getContext('2d')!
+    context.fillStyle = '#395b70'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    return canvas.toDataURL('image/png').split(',')[1]!
+  })
+  return { name: 'evidencia.png', mimeType: 'image/png', buffer: Buffer.from(base64, 'base64') }
+}
+
+test('a camera capture can be discarded or saved once with its crop and annotations', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => Object.defineProperty(navigator, 'mediaDevices', { value: undefined }))
+  await setup(page)
+  await page.goto(`/servicios/${ids.service}/trabajo`)
+  await page.getByRole('button', { name: 'Iniciar servicio' }).click()
+  const criterion = page.locator('.criterion-card').first()
+  await criterion.getByRole('button', { name: 'Fotos · 0/5' }).click()
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    criterion.getByRole('button', { name: 'Tomar foto' }).click(),
+  ])
+  const photo = await evidencePhoto(page)
+  await chooser.setFiles(photo)
+  const review = page.getByRole('dialog', { name: 'Revisar fotografía' })
+  await expect(review.getByRole('button', { name: 'Guardar foto' })).toBeEnabled()
+  await review.getByRole('button', { name: 'Cerrar', exact: true }).click()
+  await expect(criterion.getByRole('button', { name: 'Fotos · 0/5' })).toBeVisible()
+
+  await criterion.locator('input[capture]').setInputFiles(photo)
+  const canvas = review.getByLabel('Fotografía para editar')
+  await expect(review.getByRole('button', { name: 'Dibujar' })).toBeEnabled()
+  const bounds = (await canvas.boundingBox())!
+  await page.mouse.move(bounds.x + bounds.width * 0.3, bounds.y + bounds.height * 0.5)
+  await page.mouse.down()
+  await page.mouse.move(bounds.x + bounds.width * 0.7, bounds.y + bounds.height * 0.5, { steps: 4 })
+  await page.mouse.up()
+  await review.getByRole('button', { name: 'Recortar', exact: true }).click()
+  await page.mouse.move(bounds.x + bounds.width * 0.2, bounds.y + bounds.height * 0.2)
+  await page.mouse.down()
+  await page.mouse.move(bounds.x + bounds.width * 0.8, bounds.y + bounds.height * 0.8, { steps: 4 })
+  await page.mouse.up()
+  await review.getByRole('button', { name: 'Guardar foto' }).click()
+
+  await expect(review).toBeHidden()
+  await expect(criterion.getByRole('button', { name: 'Fotos · 1/5' })).toBeVisible()
+  await expect(criterion.getByRole('button', { name: 'Ver fotografía 2' })).toHaveCount(0)
+  const saved = await criterion.getByRole('img', { name: 'Fotografía 1' }).evaluate(async image => {
+    const photo = image as HTMLImageElement
+    await photo.decode()
+    const canvas = document.createElement('canvas')
+    const context = canvas.getContext('2d')!
+    context.drawImage(photo, 0, 0)
+    const [red = 0, green = 0] = context.getImageData(photo.naturalWidth / 2, photo.naturalHeight / 2, 1, 1).data
+    return { width: photo.naturalWidth, annotated: red > 180 && green > 150 }
+  })
+  expect(saved).toEqual({ width: 96, annotated: true })
+})
 
 test('criterion finding reuses one durable photo and preserves its draft and history after offline reload', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
