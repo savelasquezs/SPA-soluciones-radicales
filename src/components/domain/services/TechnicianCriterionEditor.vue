@@ -37,13 +37,14 @@ const options: Array<{ value: MipEvaluation; short: string; label: string }> = [
 ]
 const draftEvaluation = ref<MipEvaluation | null>(props.criterion.evaluacion)
 const draftObservation = ref(props.draftText ?? props.criterion.observacion ?? '')
-const observationOpen = ref(Boolean(props.criterion.observacion || props.draftText))
+const observationOpen = ref(Boolean(props.criterion.observacion || props.draftText || props.draftFiles?.length))
 const photosOpen = ref(false)
 const photos = ref<File[]>(props.draftFiles ?? [])
 const pendingSave = ref(false)
 const busy = computed(() => props.syncing || pendingSave.value)
 const retainedEvidenceStoragePaths = ref([...props.criterion.evidenciasStoragePaths])
 const evidenceCount = computed(() => retainedEvidenceStoragePaths.value.length + (props.criterion.evidenciasLocalIds?.length ?? 0) + photos.value.length)
+const observationMissing = computed(() => evidenceCount.value > 0 && !draftObservation.value.trim())
 
 watch(() => props.criterion, (criterion, previous) => {
   draftEvaluation.value = criterion.evaluacion
@@ -56,6 +57,10 @@ watch(() => props.criterion, (criterion, previous) => {
 
 function save(evaluation: MipEvaluation, observation: string, files: File[], paths: string[]): void {
   if (busy.value) return
+  if (observationMissing.value) {
+    observationOpen.value = true
+    return
+  }
   pendingSave.value = true
   emit('save', evaluation, observation, files, paths, saved => {
     pendingSave.value = false
@@ -63,8 +68,8 @@ function save(evaluation: MipEvaluation, observation: string, files: File[], pat
   })
 }
 
-watch(() => props.draftText, text => {
-  if (text !== undefined && !draftEvaluation.value) {
+watch(() => props.draftText, (text, previous) => {
+  if (text !== undefined && (!draftEvaluation.value || draftObservation.value === (previous ?? props.criterion.observacion ?? ''))) {
     draftObservation.value = text
     if (text.trim()) observationOpen.value = true
   }
@@ -91,13 +96,17 @@ function saveObservation(): void {
 
 function updatePhotos(value: File[]): void {
   photos.value = value
+  if (value.length) observationOpen.value = true
   emit('draft', draftEvaluation.value, draftObservation.value, value)
   if (draftEvaluation.value) {
     save(draftEvaluation.value, draftObservation.value, photos.value, retainedEvidenceStoragePaths.value)
   }
 }
 
-watch(() => props.draftFiles, files => { if (files) photos.value = files })
+watch(() => props.draftFiles, files => {
+  if (files) photos.value = files
+  if (files?.length) observationOpen.value = true
+})
 const gallery = useTechnicianEvidenceGallery(() => props.serviceId ?? '', () => props.actorId)
 const { open, index: photoIndex, state, url, photos: galleryPhotos } = gallery
 function showStoredPhoto(index: number, local = false): void {
@@ -127,11 +136,11 @@ function removeStoredPhoto(index: number): void {
       <BaseButton size="compact" variant="ghost" :aria-expanded="observationOpen" @click="observationOpen = !observationOpen"><MessageSquareText :size="17" aria-hidden="true" />Observación<span v-if="draftObservation.trim()"> · ✓</span></BaseButton>
       <BaseButton size="compact" variant="ghost" :aria-expanded="photosOpen" @click="photosOpen = !photosOpen"><Camera :size="17" aria-hidden="true" />Fotos · {{ evidenceCount }}/5</BaseButton>
     </div>
-    <BaseTextarea v-if="observationOpen" :model-value="draftObservation" :name="`criterion-observation-${criterion.id}`" label="Observación" :rows="2" maxlength="2000" :disabled="!editable || busy || mutation?.status === 'CONFLICT'" @update:model-value="updateObservation" @blur="saveObservation" />
+    <BaseTextarea v-if="observationOpen" :model-value="draftObservation" :name="`criterion-observation-${criterion.id}`" label="Observación" :required="evidenceCount > 0" :error="editable && observationMissing ? 'Escribe una observación para guardar las fotos.' : undefined" :rows="2" maxlength="2000" :disabled="!editable || busy || mutation?.status === 'CONFLICT'" @update:model-value="updateObservation" @blur="saveObservation" />
     <TechnicianEvidencePicker v-if="photosOpen" :model-value="photos" :name="`criterion-evidence-${criterion.id}`" label="Fotos del criterio" :max="Math.max(0, 5 - retainedEvidenceStoragePaths.length - (criterion.evidenciasLocalIds?.length ?? 0))" :disabled="!editable || busy || mutation?.status === 'CONFLICT'" @update:model-value="updatePhotos" />
-    <BaseButton v-if="photos.length && draftEvaluation && !busy" size="compact" variant="secondary" :disabled="!editable || mutation?.status === 'CONFLICT'" @click="saveObservation">Guardar fotos pendientes</BaseButton>
+    <BaseButton v-if="photos.length && draftEvaluation && !busy" size="compact" variant="secondary" :disabled="!editable || observationMissing || mutation?.status === 'CONFLICT'" @click="saveObservation">Guardar fotos pendientes</BaseButton>
     <ul v-if="photosOpen && retainedEvidenceStoragePaths.length" class="criterion-stored-photos">
-      <li v-for="(_, index) in retainedEvidenceStoragePaths" :key="retainedEvidenceStoragePaths[index]"><BaseButton size="compact" variant="ghost" @click="showStoredPhoto(index)">Ver foto {{ index + 1 }}</BaseButton><small v-if="protectedPaths?.includes(retainedEvidenceStoragePaths[index]!)">En un hallazgo</small><BaseIconButton label="Quitar foto guardada" size="small" :disabled="!editable || syncing || protectedPaths?.includes(retainedEvidenceStoragePaths[index]!)" @click="removeStoredPhoto(index)"><X :size="17" /></BaseIconButton></li>
+      <li v-for="(_, index) in retainedEvidenceStoragePaths" :key="retainedEvidenceStoragePaths[index]"><BaseButton size="compact" variant="ghost" @click="showStoredPhoto(index)">Ver foto {{ index + 1 }}</BaseButton><BaseIconButton label="Quitar foto guardada" size="small" :disabled="!editable || syncing || protectedPaths?.includes(retainedEvidenceStoragePaths[index]!)" @click="removeStoredPhoto(index)"><X :size="17" /></BaseIconButton></li>
     </ul>
     <div v-if="photosOpen && criterion.evidenciasLocalIds?.length" class="criterion-tools"><BaseButton v-for="(id, position) in criterion.evidenciasLocalIds" :key="id" size="compact" variant="ghost" @click="showStoredPhoto(position, true)">Ver foto local {{ position + 1 }}</BaseButton></div>
     <slot />

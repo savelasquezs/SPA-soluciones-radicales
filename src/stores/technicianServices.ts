@@ -316,7 +316,7 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
     await persistPackage({ ...cache.package, areas })
   }
 
-  async function persistCriterionEvaluation(serviceId: string, areaId: string, criterion: TechnicianCriterion): Promise<void> {
+  async function persistCriterionEvaluation(serviceId: string, areaId: string, criterion: TechnicianCriterion, finding?: TechnicianFinding): Promise<void> {
     const cache = caches.value[serviceId]
     if (!cache) throw new Error('Prepara el servicio antes de evaluar sus criterios.')
     let found = false
@@ -327,7 +327,7 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
         found = true
         return criterion
       })
-      return { ...area, criterios }
+      return { ...area, criterios, hallazgos: finding ? [...area.hallazgos.filter(item => item.id !== finding.id), finding] : area.hallazgos }
     })
     if (!found) throw new Error('El criterio no pertenece al Área seleccionada.')
     await persistPackage({ ...cache.package, areas })
@@ -620,7 +620,7 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
               ...criterionOperation.evidences.flatMap(evidence => evidence.storagePath ? [evidence.storagePath] : [])]
             const result = await saveTechnicianCriterionEvaluation(serviceId, criterionOperation.requestId, criterionOperation.deviceId,
               criterionOperation.lockToken, criterionId, criterionOperation.version, criterionOperation.evaluation,
-              criterionOperation.observation, evidenceStoragePaths)
+              criterionOperation.observation, evidenceStoragePaths, ...(criterionOperation.trackFinding ? [true] as const : []))
             await writeLocally(serviceId, async () => {
               await resolveSharedCriterionEvidence(criterionOperation)
               const remaining = (await listTechnicianMutations(actorId(), serviceId)).filter(item => item.requestId !== criterionOperation.requestId)
@@ -635,7 +635,7 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
                     evidenciasStoragePaths: latest.retainedEvidenceStoragePaths,
                     evidenciasLocalIds: latest.evidences.map(evidence => evidence.mediaId) }
                 : result.criterion
-              await persistCriterionEvaluation(serviceId, criterionOperation.areaId, criterion)
+              await persistCriterionEvaluation(serviceId, criterionOperation.areaId, criterion, result.finding)
               await deleteTechnicianMutation(criterionOperation)
               for (const evidence of criterionOperation.evidences) await deleteTechnicianMedia(criterionOperation.actorId, evidence.mediaId)
             })
@@ -703,7 +703,8 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
             sending = findingOperation
             const result = await saveTechnicianFindingStatus(serviceId, findingOperation.areaId, findingOperation.findingId,
               findingOperation.requestId, findingOperation.deviceId, findingOperation.lockToken, findingOperation.version,
-              { estado: findingOperation.estado, observacionCierre: findingOperation.observacionCierre, criterionId: findingOperation.criterionId },
+              { estado: findingOperation.estado, observacionCierre: findingOperation.observacionCierre, criterionId: findingOperation.criterionId,
+                ...(findingOperation.confirmResolved ? { confirmResolved: true } : {}) },
               [...new Set([...(findingOperation.sharedEvidenceStoragePaths ?? []), ...findingOperation.evidences.flatMap(evidence => evidence.storagePath ? [evidence.storagePath] : [])])])
             await persistFinding(serviceId, findingOperation.areaId, result.finding)
             await deleteTechnicianMutation(findingOperation)
@@ -1049,13 +1050,13 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
   }
 
   async function applyCriterionEvaluation(serviceId: string, areaId: string, criterionId: string, evaluation: MipEvaluation, observation: string,
-    files: File[] = [], retainedEvidenceStoragePaths?: string[], deferSync = false): Promise<'synced' | 'pending' | 'conflict'> {
-    const result = await writeLocally(serviceId, () => queueCriterionEvaluation(serviceId, areaId, criterionId, evaluation, observation, files, retainedEvidenceStoragePaths))
+    files: File[] = [], retainedEvidenceStoragePaths?: string[], deferSync = false, trackFinding = false): Promise<'synced' | 'pending' | 'conflict'> {
+    const result = await writeLocally(serviceId, () => queueCriterionEvaluation(serviceId, areaId, criterionId, evaluation, observation, files, retainedEvidenceStoragePaths, trackFinding))
     return result === 'conflict' || deferSync || !onlineNow() ? result : syncPending(serviceId)
   }
 
   async function queueCriterionEvaluation(serviceId: string, areaId: string, criterionId: string, evaluation: MipEvaluation, observation: string,
-    files: File[], retainedEvidenceStoragePaths?: string[]): Promise<'pending' | 'conflict'> {
+    files: File[], retainedEvidenceStoragePaths?: string[], trackFinding = false): Promise<'pending' | 'conflict'> {
     const cache = caches.value[serviceId]
     if (!cache || cache.package.service.estado !== 'EN_PROCESO' || !cache.lock) throw new Error('Este celular no puede evaluar el servicio.')
     const area = cache.package.areas.find(item => item.id === areaId)
@@ -1078,10 +1079,14 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
     const carried = existing.flatMap(item => item.kind === 'CRITERION_EVALUATION' && item.criterionId === criterionId ? item.evidences : [])
       .filter((photo, index, all) => all.findIndex(item => item.mediaId === photo.mediaId) === index && (!photo.storagePath || !retained.includes(photo.storagePath)))
     if (carried.length + retained.length + files.length > 5) throw new Error('Puedes guardar hasta cinco fotografías por criterio.')
+    if ((trackFinding || reusable?.trackFinding) && !normalizedObservation && retained.length + carried.length + files.length) {
+      throw new Error('Escribe una observación para las fotos del criterio.')
+    }
     const newEvidences = (await saveEvidenceMedia(serviceId, areaId, files, criterionId)).map(mediaId => ({mediaId,storagePath:null}))
     const now = new Date().toISOString()
     const operation: TechnicianCriterionEvaluationMutation = reusable
       ? { ...reusable, evaluation, observation: normalizedObservation, retainedEvidenceStoragePaths: retained,
+          ...(trackFinding ? { trackFinding } : {}),
           evidences: [...carried, ...newEvidences.map(({ mediaId, storagePath }) => ({ mediaId, storagePath }))], updatedAt: now }
       : {
           schemaVersion: 1,
@@ -1095,6 +1100,7 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
           criterionId,
           evaluation,
           observation: normalizedObservation,
+          ...(trackFinding ? { trackFinding } : {}),
           evidences: [...carried, ...newEvidences.map(({ mediaId, storagePath }) => ({ mediaId, storagePath }))],
           retainedEvidenceStoragePaths: retained,
           version: criterion.version,
@@ -1457,7 +1463,9 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
     if (!area) throw new Error('El Área no pertenece al servicio preparado.')
     if (area.sinAcceso) throw new Error('Habilita el acceso al Área antes de registrar Hallazgos.')
     const shared = sharedFindingEvidence(area, input)
-    if (shared.paths.length + shared.evidences.length + files.length > 10) throw new Error('Puedes adjuntar máximo 10 evidencias por Hallazgo.')
+    const photoCount = shared.paths.length + shared.evidences.length + files.length
+    if (!photoCount) throw new Error('Adjunta una foto para dejar el hallazgo en seguimiento.')
+    if (photoCount > 10) throw new Error('Puedes adjuntar máximo 10 evidencias por Hallazgo.')
     const normalized = {
       criterionId: input.criterionId,
       sharedEvidenceStoragePaths: shared.paths,
@@ -1526,13 +1534,15 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
     const sharedEvidences = shared.evidences.filter(photo => !outstanding?.evidences.some(existing => existing.mediaId === photo.mediaId))
     const previousPhotos = new Set([...oldPaths, ...(outstanding?.evidences ?? []).map(photo => photo.storagePath ?? 'local:' + photo.mediaId), ...sharedEvidences.map(photo => 'local:' + photo.mediaId)]).size
     if (previousPhotos + files.length > 10) throw new Error('Puedes guardar hasta diez fotos por visita.')
-    if (input.estado === 'CERRADO' && previousPhotos + files.length === 0) {
+    if (input.estado === 'CERRADO' && previousPhotos + files.length === 0 && !input.confirmResolved) {
       throw new Error('Adjunta una evidencia fotográfica para cerrar el Hallazgo.')
     }
     const mediaIds = await saveEvidenceMedia(serviceId, areaId, files)
     const now = new Date().toISOString()
+    const confirmResolved = input.estado === 'CERRADO' && input.confirmResolved === true
     const operation: TechnicianFindingStatusMutation = outstanding
       ? { ...outstanding, estado: input.estado, observacionCierre: normalizedObservation, criterionId: input.criterionId,
+          confirmResolved,
           sharedEvidenceStoragePaths: [...new Set([...(outstanding.sharedEvidenceStoragePaths ?? []), ...shared.paths])],
           evidences: [...outstanding.evidences, ...sharedEvidences, ...mediaIds.map(mediaId => ({ mediaId, storagePath: null }))],
           updatedAt: now, error: null }
@@ -1540,6 +1550,7 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
           schemaVersion: 1, requestId: crypto.randomUUID(), actorId: actorId(), serviceId,
           deviceId: cache.deviceId, lockToken: cache.lock.token, kind: 'FINDING_STATUS', areaId, findingId,
           estado: input.estado, observacionCierre: normalizedObservation, version: finding.version, criterionId: input.criterionId,
+          ...(confirmResolved ? { confirmResolved } : {}),
           sharedEvidenceStoragePaths: shared.paths,
           evidences: [...sharedEvidences, ...mediaIds.map(mediaId => ({ mediaId, storagePath: null }))], conflict: null,
           status: 'PENDING', createdAt: now, updatedAt: now, error: null,

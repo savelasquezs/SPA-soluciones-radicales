@@ -318,10 +318,12 @@ technicianServiceRoutes.post('/:id/criteria/:criterionId', async context => {
   const evaluation = payload.evaluation as 'C' | 'CP' | 'NC' | 'NA'
   const evidenceStoragePaths = criterionEvidencePaths(payload.evidenceStoragePaths)
   for (const storagePath of evidenceStoragePaths) assertCriterionEvidenceStoragePath(storagePath, serviceId, criterionId)
-  const input = { deviceId, criterionId, version: expected, evaluation, observation: payload.observation, evidenceStoragePaths }
+  const trackFinding = payload.trackFinding === true
+  const input = { deviceId, criterionId, version: expected, evaluation, observation: payload.observation, evidenceStoragePaths,
+    ...(trackFinding ? { trackFinding } : {}) }
   const saved = await read(context, (client, technician) => technicianCommand(client, technician.id, requestId, 'CRITERION_EVALUATION', serviceId, expected,
     input, async () => {
-      const result = await saveTechnicianCriterionEvaluation(client, technician.id, serviceId, deviceId, lockToken, criterionId, expected, evaluation, payload.observation as string, evidenceStoragePaths)
+      const result = await saveTechnicianCriterionEvaluation(client, technician.id, serviceId, deviceId, lockToken, criterionId, expected, evaluation, payload.observation as string, evidenceStoragePaths, trackFinding)
       for (const storagePath of evidenceStoragePaths) if (!await criterionEvidenceObjectExists(storagePath, serviceId, criterionId)) {
         throw new ApiError(422, 'Una fotografía todavía no está disponible. Vuelve a cargarla.', 'PHOTO_NOT_FOUND', { storagePath })
       }
@@ -495,6 +497,7 @@ technicianServiceRoutes.post('/:id/areas/:areaId/findings/:findingId/status', as
   const expected = version(payload.version)
   if (payload.estado !== 'SIN_CAMBIOS' && payload.estado !== 'EN_PROCESO' && payload.estado !== 'CERRADO') throw new ApiError(422, 'El estado del Hallazgo no es válido.', 'VALIDATION')
   const input = { estado: payload.estado, observacionCierre: optionalString(payload.observacionCierre),
+    ...(payload.estado === 'CERRADO' && payload.confirmResolved === true ? { confirmResolved: true } : {}),
     criterionId: payload.criterionId == null ? undefined : id(payload.criterionId) } as const
   const evidenceStoragePaths = findingEvidencePaths(payload.evidenceStoragePaths)
   for (const storagePath of evidenceStoragePaths) {

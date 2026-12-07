@@ -14,6 +14,7 @@ import SendReportDialog from '@/components/domain/services/SendReportDialog.vue'
 import TechnicianSignaturePad from '@/components/domain/services/TechnicianSignaturePad.vue'
 import { orderedTechnicianAreas, technicianAreaResolved, technicianAreaIssues, technicianConflictDestination, technicianFindingPending } from '@/helpers/technicianServices'
 import { vehicleChecklistResolved } from '@/helpers/technicianVehicles'
+import { loadCriterionPhotos } from '@/services/technicianWorkDraftService'
 import { useTechnicianServicesStore } from '@/stores/technicianServices'
 import { useTechnicianReportEmailStore } from '@/stores/technicianReportEmails'
 import type { TechnicianMutation } from '@/types/technicianServices'
@@ -29,6 +30,7 @@ const error = ref('')
 const packageValue = computed(() => services.currentPackage)
 const areas = computed(() => orderedTechnicianAreas(packageValue.value?.areas ?? []))
 const pending = computed(() => areas.value.filter(area => !technicianAreaResolved(area, serviceId.value)))
+const pendingPhoto = ref<{ areaId: string; criterionId: string } | null>(null)
 const signatureRole = ref<'TECHNICIAN' | 'CLIENT' | null>(null)
 const clientName = ref('')
 const saving = ref(false)
@@ -53,7 +55,7 @@ const vehiclesDone = computed(() => !packageValue.value || vehicleChecklistResol
   packageValue.value.vehiclesEnabled, packageValue.value.attendedVehicleIds, packageValue.value.vehicleDraftIds))
 const vehicleChangesPending = computed(() => services.currentMutations.some(item =>
   item.kind === 'VEHICLE_CREATE' || item.kind === 'VEHICLE_SELECTION'))
-const canFinalize = computed(() => !pending.value.length && !obsoleteVehiclePackage.value && vehiclesDone.value
+const canFinalize = computed(() => !pendingPhoto.value && !pending.value.length && !obsoleteVehiclePackage.value && vehiclesDone.value
   && !services.currentMutations.some(item => item.status === 'CONFLICT')
   && technicianSigned.value && clientSigned.value && Boolean(clientName.value.trim()))
 const canOfferReport = computed(() => !simplified.value && (finalized.value
@@ -119,6 +121,15 @@ onMounted(async () => {
   try {
     const loaded = await services.ensurePackage(serviceId.value)
     clientName.value = loaded.signatures?.clientName ?? loaded.service.contactoPrincipalNombre ?? ''
+    const actorId = services.currentCache?.actorId
+    if (actorId && loaded.service.estado === 'EN_PROCESO') {
+      const drafts = await Promise.all(loaded.areas.filter(area => !area.sinAcceso).map(async area => ({
+        areaId: area.id,
+        criterionId: Object.keys(await loadCriterionPhotos(actorId, serviceId.value, area.id, area.criterios.map(item => item.id)))[0],
+      })))
+      const first = drafts.find(item => item.criterionId)
+      if (first?.criterionId) pendingPhoto.value = { areaId: first.areaId, criterionId: first.criterionId }
+    }
     await emails.hydrate().catch(() => undefined)
   }
   catch (failure) { error.value = failure instanceof Error ? failure.message : 'No fue posible revisar el servicio.' }
@@ -182,7 +193,10 @@ async function finish(): Promise<void> {
     <StatusPanel v-else-if="error" title="No fue posible revisar el servicio" :message="error" tone="danger" />
     <template v-else-if="packageValue">
 
-      <StatusPanel v-if="simplified && !finalized" compact :title="reinforcement ? 'Servicio de refuerzo' : 'Servicio residencial'" message="No requiere recorrido por Áreas. Registra ambas firmas para finalizar." tone="neutral" />
+      <StatusPanel v-if="pendingPhoto" compact title="Fotos del criterio pendientes" message="Completa la observación y guarda las fotos antes de finalizar." tone="warning">
+        <BaseButton variant="secondary" @click="router.push({ name: 'technician-service-area', params: { id: serviceId, areaId: pendingPhoto.areaId }, query: { tab: 'criteria', focus: pendingPhoto.criterionId } })">Volver al criterio</BaseButton>
+      </StatusPanel>
+      <StatusPanel v-else-if="simplified && !finalized" compact :title="reinforcement ? 'Servicio de refuerzo' : 'Servicio residencial'" message="No requiere recorrido por Áreas. Registra ambas firmas para finalizar." tone="neutral" />
       <section v-else-if="finalized" class="completion-summary" aria-labelledby="completion-title">
         <CircleCheckBig :size="36" aria-hidden="true" />
         <div><h2 id="completion-title">Trabajo completado</h2>

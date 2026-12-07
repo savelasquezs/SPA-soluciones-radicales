@@ -172,6 +172,7 @@ export interface TechnicianFindingCreateInput {
 }
 
 export interface TechnicianFindingStatusInput {
+  confirmResolved?: boolean
   criterionId?: string
   sharedEvidenceStoragePaths?: string[]
   useCriterionEvidence?: boolean
@@ -325,6 +326,7 @@ export interface TechnicianAreaOrderMutation extends TechnicianMutationBase {
 
 export interface TechnicianCriterionEvaluationResult {
   criterion: TechnicianCriterion
+  finding?: TechnicianFinding
   removedEvidenceStoragePaths: string[]
 }
 
@@ -334,6 +336,7 @@ export interface TechnicianCriterionEvaluationMutation extends TechnicianMutatio
   criterionId: string
   evaluation: MipEvaluation
   observation: string
+  trackFinding?: boolean
   evidences: TechnicianCriterionEvidenceMutation[]
   retainedEvidenceStoragePaths: string[]
   version: number

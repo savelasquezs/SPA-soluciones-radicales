@@ -71,6 +71,10 @@ describe('TechnicianCriterionEditor', () => {
     const files=[new File(['photo'],'pending.jpg',{type:'image/jpeg'})]
     wrapper.getComponent(TechnicianEvidencePicker).vm.$emit('update:modelValue',files)
     await wrapper.vm.$nextTick()
+    expect(wrapper.emitted('save')).toBeUndefined()
+    expect(wrapper.text()).toContain('Escribe una observación para guardar las fotos.')
+    await wrapper.get('textarea').setValue('Abertura visible')
+    await wrapper.get('textarea').trigger('blur')
     expect(wrapper.getComponent(TechnicianEvidencePicker).props('disabled')).toBe(true)
     ;(wrapper.emitted('save')![0]![4] as (saved:boolean)=>void)(false)
     await wrapper.vm.$nextTick()

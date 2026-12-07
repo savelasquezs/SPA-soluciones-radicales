@@ -612,9 +612,12 @@ describe('technician services state', () => {
       new File(['photo-1'], 'hallazgo-1.jpg', { type: 'image/jpeg' }),
       new File(['photo-2'], 'hallazgo-2.png', { type: 'image/png' }),
     ]
-    expect(await store.applyFindingCreate(serviceId, areaIds[0]!, {
+    const input = {
       descripcion: 'Abertura junto al muro', recomendacionAccion: 'Sellar el paso',
-    }, files)).toBe('pending')
+    }
+    await expect(store.applyFindingCreate(serviceId, areaIds[0]!, input, [])).rejects.toThrow('Adjunta una foto')
+    expect(mutationRecords).toHaveLength(0)
+    expect(await store.applyFindingCreate(serviceId, areaIds[0]!, input, files)).toBe('pending')
     expect(mutationRecords[0]).toMatchObject({ kind: 'FINDING_CREATE', areaId: areaIds[0], status: 'PENDING', evidences: [{ storagePath: null }, { storagePath: null }] })
     expect(mutationRecords[0]).not.toHaveProperty('responsableNombre')
     expect(mutationRecords[0]).not.toHaveProperty('responsableCorreo')
@@ -966,7 +969,7 @@ describe('criterion findings share physical evidence', () => {
 
   it('atomically replaces a conflicted creation instead of leaving a blocker in the queue', async () => {
     const { store } = await prepareSharedPhoto()
-    await store.applyFindingCreate(serviceId, areaIds[0]!, { descripcion: 'Grieta', recomendacionAccion: 'Reparar' }, [])
+    await store.applyFindingCreate(serviceId, areaIds[0]!, { criterionId, useCriterionEvidence: true, descripcion: 'Grieta', recomendacionAccion: 'Reparar' }, [])
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: true })
     vi.mocked(api.createTechnicianFinding).mockRejectedValueOnce(new ApiClientError('Contacto inválido', 409, 'SITE_CONTACT_INVALID'))
     expect(await store.syncPending(serviceId)).toBe('conflict')

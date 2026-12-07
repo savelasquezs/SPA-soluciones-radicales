@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { ArrowLeft, ArrowRight, Camera, CheckCheck, CheckCircle2, ChevronDown, ListChecks, ListOrdered, Plus, Wrench } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, CheckCheck, CheckCircle2, ChevronDown, ListChecks, ListOrdered, Plus, Wrench } from 'lucide-vue-next'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseDialog from '@/components/base/BaseDialog.vue'
@@ -11,14 +11,13 @@ import TechnicianAreaAccessEditor from '@/components/domain/services/TechnicianA
 import TechnicianCriterionEditor from '@/components/domain/services/TechnicianCriterionEditor.vue'
 import TechnicianDeviceReviewEditor from '@/components/domain/services/TechnicianDeviceReviewEditor.vue'
 import TechnicianFindingCard from '@/components/domain/services/TechnicianFindingCard.vue'
-import TechnicianFindingCreateEditor from '@/components/domain/services/TechnicianFindingCreateEditor.vue'
 import TechnicianNewDeviceEditor from '@/components/domain/services/TechnicianNewDeviceEditor.vue'
 import TechnicianSiteAreaDialog from '@/components/domain/services/TechnicianSiteAreaDialog.vue'
 import '@/components/domain/services/services.css'
 import { nextTechnicianRouteStep, orderedTechnicianAreas, technicianAreaIssues, technicianAreaResolved, type TechnicianAreaIssue } from '@/helpers/technicianServices'
 import { useTechnicianServicesStore } from '@/stores/technicianServices'
-import { clearAreaAccessDraft, loadAreaAccessDraft, loadCriterionNotes, loadCriterionPhotos, saveAreaAccessDraft, saveCriterionNote, loadFindingWorkDraft, type AreaAccessDraft } from '@/services/technicianWorkDraftService'
-import type { MipEvaluation, TechnicianArea, TechnicianAreaAccessMutation, TechnicianCriterion, TechnicianCriterionEvaluationMutation, TechnicianDeviceCreationInput, TechnicianDeviceCreationMutation, TechnicianDeviceReviewInput, TechnicianDeviceReviewMutation, TechnicianFindingCreateInput, TechnicianFindingCreateMutation, TechnicianFindingStatusInput, TechnicianFindingStatusMutation } from '@/types/technicianServices'
+import { clearAreaAccessDraft, loadAreaAccessDraft, loadCriterionNotes, loadCriterionPhotos, saveAreaAccessDraft, saveCriterionNote, type AreaAccessDraft } from '@/services/technicianWorkDraftService'
+import type { MipEvaluation, TechnicianArea, TechnicianAreaAccessMutation, TechnicianCriterionEvaluationMutation, TechnicianDeviceCreationInput, TechnicianDeviceCreationMutation, TechnicianDeviceReviewInput, TechnicianDeviceReviewMutation, TechnicianFindingCreateMutation, TechnicianFindingStatusInput, TechnicianFindingStatusMutation } from '@/types/technicianServices'
 
 type AreaTab = 'CRITERIA' | 'POINTS'
 
@@ -39,7 +38,6 @@ const newDeviceOpen = ref(false)
 const newAreaOpen = ref(false)
 const newDeviceSaving = ref(false)
 const openDeviceId = ref('')
-const newFindingOpen = ref('')
 const findingSavingId = ref('')
 const drafts = ref<Record<string, { evaluation: MipEvaluation | null; observation: string; files: File[] }>>({})
 const deviceDrafts = ref<Record<string, { input: TechnicianDeviceReviewInput; photo: File | null }>>({})
@@ -61,14 +59,14 @@ const activeTab = computed<AreaTab>(() => {
   const value = String(route.query.tab ?? '').toUpperCase()
   return value === 'POINTS' ? value : 'CRITERIA'
 })
-async function openFinding(criterionId: string): Promise<void> {
-  if (await flushDrafts()) newFindingOpen.value = criterionId
-}
 const pendingCriteria = computed(() => currentArea.value?.criterios.filter(item => !item.evaluacion).length ?? 0)
 const showBulkAction = computed(() => canEditRoute.value && !currentArea.value?.sinAcceso
   && activeTab.value === 'CRITERIA' && pendingCriteria.value > 0)
 const pendingPoints = computed(() => currentArea.value?.dispositivos.filter(item => !item.revisado).length ?? 0)
-const generalFindings = computed(() => findings.value.filter(item => !currentArea.value?.criterios.some(criterion => criterion.criterioId === item.criterioId)))
+const reviewableFindings = computed(() => findings.value.filter(finding =>
+  (finding.servicioAperturaId !== serviceId.value && finding.estado !== 'CERRADO')
+  || findingMutation(finding.id)?.status === 'CONFLICT'))
+const generalFindings = computed(() => reviewableFindings.value.filter(item => !currentArea.value?.criterios.some(criterion => criterion.criterioId === item.criterioId)))
 const protectedPhotoPaths = computed(() => [...findings.value.flatMap(item => [...item.evidenciasAperturaStoragePaths, ...(item.evidenciasSeguimientoStoragePaths ?? [])]),
   ...currentMutations.value.flatMap(item => item.kind === 'FINDING_CREATE' || item.kind === 'FINDING_STATUS'
     ? [...(item.sharedEvidenceStoragePaths ?? []), ...item.evidences.flatMap(photo => photo.storagePath ? [photo.storagePath] : [])] : [])])
@@ -89,7 +87,6 @@ watch(routeAreaId, value => {
   void restoreDrafts(value).then(() => revealRequested())
   areaPickerOpen.value = false
   newDeviceOpen.value = false
-  newFindingOpen.value = ''
   openDeviceId.value = ''
 })
 watch(creationConflict, value => { if (value) newDeviceOpen.value = true })
@@ -110,18 +107,17 @@ async function restoreDrafts(areaId: string): Promise<void> {
   const area = orderedAreas.value.find(item => item.id === areaId)
   const actorId = currentCache.value?.actorId
   if (!area || !actorId) return
-  const [notes, access, findingDrafts, photos] = await Promise.all([
+  const [notes, access, photos] = await Promise.all([
     loadCriterionNotes(actorId, serviceId.value, areaId, area.criterios.map(item => item.id)),
     loadAreaAccessDraft(actorId, serviceId.value, areaId),
-    Promise.all([area.id, ...area.criterios.map(item => item.id)].map(async id => ({ id, draft: await loadFindingWorkDraft(actorId, serviceId.value, areaId, id) }))),
     loadCriterionPhotos(actorId, serviceId.value, areaId, area.criterios.map(item => item.id)),
   ])
   if (areaId !== routeAreaId.value) return
-  unratedDrafts.value = Object.fromEntries(Object.entries(notes).filter(([id]) => !area.criterios.find(item => item.id === id)?.evaluacion))
+  unratedDrafts.value = notes
   unratedPhotos.value = photos
   restoredAccessDraft.value = access
-  const unfinished = findingDrafts.find(item => item.draft && (item.draft.description || item.draft.recommendation || item.draft.photos?.length))
-  if (unfinished) newFindingOpen.value = unfinished.id === area.id ? 'general' : unfinished.id
+  drafts.value = Object.fromEntries(area.criterios.filter(item => item.id in notes || item.id in photos)
+    .map(item => [item.id, { evaluation: item.evaluacion, observation: notes[item.id] ?? item.observacion ?? '', files: photos[item.id] ?? [] }]))
 }
 
 async function revealRequested(): Promise<void> {
@@ -295,49 +291,15 @@ async function discardNewDevice(): Promise<void> {
   }
 }
 
-async function saveNewFinding(input: TechnicianFindingCreateInput, files: File[], done?: (saved: boolean) => Promise<void>): Promise<void> {
-  if (!currentArea.value || findingSavingId.value) { await done?.(false); return }
-  const { id: areaId } = currentArea.value
-  const visitId = serviceId.value
-  findingSavingId.value = input.criterionId ?? 'general'
-  saveError.value = ''
-  try {
-    if (!await flushDrafts()) { await done?.(false); return }
-    await services.applyFindingCreate(visitId, areaId, input, files)
-    await done?.(true)
-    if (routeAreaId.value === areaId && serviceId.value === visitId) newFindingOpen.value = ''
-  } catch (failure) {
-    await done?.(false)
-    saveError.value = failure instanceof Error ? failure.message : 'No fue posible registrar el Hallazgo.'
-  } finally {
-    findingSavingId.value = ''
-  }
-}
-
-function canFollowUpCriterion(criterion: TechnicianCriterion): boolean {
-  const draft = drafts.value[criterion.id]
-  if (!(draft?.evaluation ?? criterion.evaluacion) || criterionMutation(criterion.id)?.status === 'CONFLICT') return false
-  const previous = findings.value.filter(item => item.evaluacionAperturaId === criterion.id && item.servicioAperturaId === serviceId.value)
-  return Boolean(draft?.files.length
-    || criterion.evidenciasStoragePaths.some(path => !previous.some(item => item.evidenciasAperturaStoragePaths.includes(path)))
-    || criterion.evidenciasLocalIds?.some(id => !previous.some(item => item.evidenciasAperturaLocalIds?.includes(id))))
-}
-
-function followUpCriterion(criterion: TechnicianCriterion): void {
-  const observation = drafts.value[criterion.id]?.observation ?? unratedDrafts.value[criterion.id] ?? criterion.observacion
-  void saveNewFinding({
-    criterionId: criterion.id, useCriterionEvidence: true,
-    descripcion: observation?.trim() || criterion.nombre, recomendacionAccion: 'Revisar en la próxima visita.',
-  }, [])
-}
-
-async function saveFindingStatus(findingId: string, input: TechnicianFindingStatusInput, files: File[], done?: (saved: boolean) => Promise<void>): Promise<void> {
+async function saveFindingStatus(findingId: string, input: TechnicianFindingStatusInput, files: File[], done?: (saved: boolean, error?: string) => void): Promise<void> {
   if (!currentArea.value) return
-  if (!await flushDrafts()) { await done?.(false); return }
   findingSavingId.value = findingId
   saveError.value = ''
-  try { await services.applyFindingStatus(serviceId.value, currentArea.value.id, findingId, input, files); await done?.(true) }
-  catch (failure) { await done?.(false); saveError.value = failure instanceof Error ? failure.message : 'No fue posible actualizar el Hallazgo.' }
+  try {
+    const result = await services.applyFindingStatus(serviceId.value, currentArea.value.id, findingId, input, files)
+    await done?.(result !== 'conflict')
+  }
+  catch (failure) { done?.(false, failure instanceof Error ? failure.message : 'No fue posible actualizar el Hallazgo.') }
   finally { findingSavingId.value = '' }
 }
 
@@ -432,13 +394,14 @@ async function saveAccess(withoutAccess: boolean, description: string, photos: F
 function trackCriterionDraft(criterionId: string, evaluation: MipEvaluation | null, observation: string, files: File[] = []): void {
   drafts.value = { ...drafts.value, [criterionId]: { evaluation, observation, files } }
   unratedPhotos.value = { ...unratedPhotos.value, [criterionId]: files }
-  if (evaluation) { if (validationTarget.value === criterionId) validationTarget.value = ''; return }
+  if (evaluation && validationTarget.value === criterionId) validationTarget.value = ''
   unratedDrafts.value = { ...unratedDrafts.value, [criterionId]: observation }
   const actorId = currentCache.value?.actorId
   const areaId = currentArea.value?.id
+  const visitId = serviceId.value
   if (!actorId || !areaId) return
   const previous = localDraftQueue.get(criterionId) ?? Promise.resolve()
-  const task = previous.catch(() => {}).then(() => saveCriterionNote(actorId, serviceId.value, areaId, criterionId, observation, files))
+  const task = previous.catch(() => {}).then(() => saveCriterionNote(actorId, visitId, areaId, criterionId, observation, files))
   localDraftQueue.set(criterionId, task)
   void task.catch(() => { saveError.value = 'No fue posible conservar una observación en este celular.' })
 }
@@ -460,9 +423,11 @@ async function saveCriterion(criterionId: string, evaluation: MipEvaluation, obs
   const task = previous.then(async () => {
     saveError.value = ''
     try {
-      const result = await services.applyCriterionEvaluation(serviceId.value, areaId, criterionId, expected.evaluation, expected.observation, files, retainedEvidenceStoragePaths, deferSync)
+      const result = await services.applyCriterionEvaluation(serviceId.value, areaId, criterionId, expected.evaluation, expected.observation, files, retainedEvidenceStoragePaths, deferSync, true)
       if (result === 'conflict') return false
+      const acknowledged = drafts.value[criterionId]
       clearCriterionDraft(criterionId, expected)
+      if (acknowledged && drafts.value[criterionId]) return true
       unratedPhotos.value = { ...unratedPhotos.value,
         [criterionId]: (unratedPhotos.value[criterionId] ?? []).filter(file => !expected.files.includes(file)) }
       const actorId = currentCache.value?.actorId
@@ -539,6 +504,11 @@ async function flushDrafts(): Promise<boolean> {
     if (saveQueue.size) await Promise.all(saveQueue.values())
     for (const [criterionId, draft] of Object.entries(drafts.value)) {
       if (!draft.evaluation) continue
+      if (draft.files.length && !draft.observation.trim()) {
+        validationTarget.value = criterionId
+        saveError.value = 'Escribe una observación para guardar las fotos del criterio.'
+        return false
+      }
       if (!await saveCriterion(criterionId, draft.evaluation, draft.observation, draft.files)) return false
     }
     if (deviceSaveQueue.size) await Promise.all(deviceSaveQueue.values())
@@ -637,7 +607,7 @@ async function retryDevice(serviceDeviceId: string): Promise<void> {
 
         <nav v-if="!currentArea.sinAcceso" class="area-tabs" aria-label="Contenido del Área">
           <button type="button" :class="{ 'area-tabs__active': activeTab === 'CRITERIA' }" :aria-current="activeTab === 'CRITERIA' ? 'page' : undefined" @click="selectTab('CRITERIA')">
-            <ListChecks :size="18" aria-hidden="true" /><span>Criterios y hallazgos</span><strong v-if="pendingCriteria + pendingFindings">{{ pendingCriteria + pendingFindings }}</strong><CheckCircle2 v-else :size="16" aria-label="Completo" />
+            <ListChecks :size="18" aria-hidden="true" /><span>Criterios</span><strong v-if="pendingCriteria + pendingFindings">{{ pendingCriteria + pendingFindings }}</strong><CheckCircle2 v-else :size="16" aria-label="Completo" />
           </button>
           <button type="button" :class="{ 'area-tabs__active': activeTab === 'POINTS' }" :aria-current="activeTab === 'POINTS' ? 'page' : undefined" @click="selectTab('POINTS')">
             <Wrench :size="18" aria-hidden="true" /><span>Puestos</span><strong v-if="pendingPoints">{{ pendingPoints }}</strong><CheckCircle2 v-else :size="16" aria-label="Completo" />
@@ -673,26 +643,20 @@ async function retryDevice(serviceDeviceId: string): Promise<void> {
       <p v-if="bulkMessage && activeTab === 'CRITERIA'" class="area-inline-feedback" role="status">{{ bulkMessage }}</p>
 
       <section v-show="!currentArea.sinAcceso && activeTab === 'CRITERIA'" class="workspace-panel" aria-labelledby="criteria-title">
-        <header class="workspace-panel__actions"><div><h2 id="criteria-title">Criterios y hallazgos</h2><p>{{ currentArea.criterios.length - pendingCriteria }} de {{ currentArea.criterios.length }} completados</p></div>
-          <BaseButton v-if="canEditRoute && newFindingOpen !== 'general'" variant="secondary" :disabled="Boolean(findingSavingId)" @click="openFinding('general')"><Camera :size="17" aria-hidden="true" />Dejar en seguimiento</BaseButton>
+        <header class="workspace-panel__actions"><div><h2 id="criteria-title">Criterios</h2><p>{{ currentArea.criterios.length - pendingCriteria }} de {{ currentArea.criterios.length }} completados</p></div>
         </header>
-        <TechnicianFindingCreateEditor v-if="newFindingOpen === 'general'" :key="currentArea.id" :location="currentArea.nombre" :actor-id="currentCache?.actorId" :service-id="serviceId" :area-id="currentArea.id" :saving="findingSavingId === 'general'" @save="saveNewFinding" @cancel="newFindingOpen = ''" />
         <div class="criteria-list"><div v-for="criterion in currentArea.criterios" :id="`area-item-${criterion.id}`" :key="criterion.id">
           <TechnicianCriterionEditor :service-id="serviceId" :actor-id="currentCache?.actorId" :draft-files="unratedPhotos[criterion.id]" :protected-paths="protectedPhotoPaths" :criterion="criterion" :mutation="criterionMutation(criterion.id)" :draft-text="unratedDrafts[criterion.id]" :validation-error="activeIssue?.id === criterion.id ? activeIssue.message : ''" :editable="canEditRoute" :syncing="syncing" @draft="(evaluation, observation, files) => trackCriterionDraft(criterion.id, evaluation, observation, files)" @save="(evaluation, observation, files, retainedPaths, done) => saveCriterion(criterion.id, evaluation, observation, files, retainedPaths).then(done)" @use-remote="useRemoteCriterion(criterion.id)" @retry="retryCriterion(criterion.id)">
             <div class="criterion-findings">
-              <div v-for="finding in findings.filter(item => item.criterioId === criterion.criterioId)" :id="`area-item-${finding.id}`" :key="finding.id">
-                <TechnicianFindingCard :finding="finding" :criterion="criterion" :current-service-id="serviceId" :area-id="currentArea.id" :actor-id="currentCache?.actorId" :mutation="findingMutation(finding.id)" :focus-pending="validationTarget === finding.id" :validation-error="activeIssue?.id === finding.id ? activeIssue.message : ''" :editable="canEditRoute" :saving="findingSavingId === finding.id" @status="(input, files, done) => saveFindingStatus(finding.id, input, files, done)" @use-remote="useRemoteFinding(finding.id)" @retry="retryFinding(finding.id)" />
+              <div v-for="finding in reviewableFindings.filter(item => item.criterioId === criterion.criterioId)" :id="`area-item-${finding.id}`" :key="finding.id">
+                <TechnicianFindingCard :finding="finding" :current-service-id="serviceId" :actor-id="currentCache?.actorId" :mutation="findingMutation(finding.id)" :focus-pending="validationTarget === finding.id" :editable="canEditRoute" :saving="findingSavingId === finding.id" @status="(input, files, done) => saveFindingStatus(finding.id, input, files, done)" @use-remote="useRemoteFinding(finding.id)" @retry="retryFinding(finding.id)" />
               </div>
-              <BaseButton v-if="canEditRoute && canFollowUpCriterion(criterion)" variant="secondary" :disabled="Boolean(findingSavingId)" :loading="findingSavingId === criterion.id" @click="followUpCriterion(criterion)">Dejar en seguimiento con esta evidencia</BaseButton>
-              <BaseButton v-if="canEditRoute && newFindingOpen !== criterion.id" size="compact" variant="ghost" :disabled="Boolean(findingSavingId)" @click="openFinding(criterion.id)"><Plus :size="16" />Registrar hallazgo</BaseButton>
-              <TechnicianFindingCreateEditor v-if="newFindingOpen === criterion.id" :criterion="{ ...criterion, observacion: drafts[criterion.id]?.observation ?? unratedDrafts[criterion.id] ?? criterion.observacion }" :actor-id="currentCache?.actorId" :service-id="serviceId" :area-id="currentArea.id" :saving="findingSavingId === criterion.id" @save="saveNewFinding" @cancel="newFindingOpen = ''" />
             </div>
           </TechnicianCriterionEditor>
         </div></div>
-        <section v-if="generalFindings.length" class="general-findings" aria-labelledby="general-findings-title">
-          <h3 id="general-findings-title">Hallazgos del área</h3>
+        <section v-if="generalFindings.length" class="general-findings" aria-label="Revisiones anteriores del área">
           <div v-for="finding in generalFindings" :id="`area-item-${finding.id}`" :key="finding.id">
-            <TechnicianFindingCard :finding="finding" :current-service-id="serviceId" :area-id="currentArea.id" :actor-id="currentCache?.actorId" :mutation="findingMutation(finding.id)" :focus-pending="validationTarget === finding.id" :validation-error="activeIssue?.id === finding.id ? activeIssue.message : ''" :editable="canEditRoute" :saving="findingSavingId === finding.id" @status="(input, files, done) => saveFindingStatus(finding.id, input, files, done)" @use-remote="useRemoteFinding(finding.id)" @retry="retryFinding(finding.id)" />
+            <TechnicianFindingCard :finding="finding" :current-service-id="serviceId" :actor-id="currentCache?.actorId" :mutation="findingMutation(finding.id)" :focus-pending="validationTarget === finding.id" :editable="canEditRoute" :saving="findingSavingId === finding.id" @status="(input, files, done) => saveFindingStatus(finding.id, input, files, done)" @use-remote="useRemoteFinding(finding.id)" @retry="retryFinding(finding.id)" />
           </div>
         </section>
         <footer class="workspace-footer"><BaseButton variant="secondary" @click="goPrevious('criteria')"><ArrowLeft :size="17" />Anterior</BaseButton><BaseButton @click="goNext('criteria')">Siguiente: Puestos<ArrowRight :size="17" /></BaseButton></footer>
@@ -719,7 +683,6 @@ async function retryDevice(serviceDeviceId: string): Promise<void> {
 <style scoped>
 .criterion-findings,.general-findings { display:grid; gap:.55rem; }
 .general-findings { border-top:1px solid var(--border); padding-top:.75rem; }
-.general-findings h3 { margin:0; font-size:.9rem; }
 .area-workspace { gap:0.75rem; padding-top:0.5rem; }
 .area-workspace__sticky { position:sticky; top:0; z-index:5; display:grid; gap:0.55rem; margin-inline:-0.25rem; border-bottom:1px solid var(--border); background:color-mix(in srgb,var(--page) 96%,transparent); padding:0.35rem 0.25rem 0.65rem; backdrop-filter:blur(12px); }
 .area-picker__trigger, .area-picker__option { width:100%; min-width:0; justify-content:space-between; text-align:left; }

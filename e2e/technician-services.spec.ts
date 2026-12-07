@@ -66,7 +66,8 @@ const servicePackage = (state: TechnicianServiceSummary['estado'] = 'PROGRAMADO'
     }],
     hallazgos: withPriorFinding ? [{
       id: ids.finding, servicioAperturaId: ids.priorService, fechaApertura: '2026-09-07T14:00:00Z',
-      descripcion: 'Abertura junto al muro', recomendacionAccion: 'Sellar el paso', evidenciasAperturaStoragePaths: [],
+      descripcion: 'Abertura junto al muro', recomendacionAccion: 'Sellar el paso', criterioId: ids.criterion,
+      evidenciasAperturaStoragePaths: [`services/${ids.priorService}/findings/${ids.finding}/opening/photo.jpg`],
       estado: 'ABIERTO', responsableNombre: 'Mantenimiento', responsableCorreo: null, servicioCierreId: null,
       fechaCierre: null, evidenciasCierreStoragePaths: [], observacionCierre: null, version: 1,
       historialSeguimientos: [{
@@ -119,7 +120,7 @@ async function setup(page: Page, withPriorFinding = false, failFirstPackage: boo
       await json(route, { id: ids.actor, nombreCompleto: 'Técnico de prueba', correoGoogle: 'santyvan974@gmail.com', esAdmin: false, esTecnico: true, rolActivo: 'TECNICO', requiereSeleccionRol: false })
       return
     }
-    if (path.startsWith('/api/technician/services/' + ids.service + '/photos/FOLLOWUP/')) {
+    if (path.startsWith('/api/technician/services/' + ids.service + '/photos/')) {
       await json(route, { status: 'EXPIRED', url: null, expiresAt: null })
       return
     }
@@ -487,65 +488,58 @@ test('a new permanent device survives an offline reload before synchronization',
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
 
-test('a finding with several evidence photos survives an offline reload', async ({ page }) => {
+test('criterion photos require an observation and survive offline reload before saving', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await setup(page)
+  const api = await setup(page)
   await page.goto(`/servicios/${ids.service}/trabajo`)
   await page.getByRole('button', { name: 'Iniciar servicio' }).click()
-  await page.evaluate(() => {
-    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false })
-    window.dispatchEvent(new Event('offline'))
-  })
-  const findings = page.locator('.workspace-panel[aria-labelledby="criteria-title"]')
-  await page.locator('.area-tabs').getByRole('button', { name: /Criterios/ }).click()
-  await findings.getByRole('button', { name: 'Dejar en seguimiento', exact: true }).click()
-  await findings.getByText('Agregar nota o recomendación', { exact: true }).click()
-  await findings.getByLabel('Descripción').fill('Abertura junto al muro')
-  await findings.getByLabel('Recomendación o acción correctiva').fill('Sellar el paso')
-  await expect(findings.locator('input[name^="finding-responsible"]')).toHaveCount(0)
-  await findings.locator('input[type="file"]:not([capture])').setInputFiles([
-    { name: 'hallazgo-1.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('synthetic-finding-photo-1') },
-    { name: 'hallazgo-2.png', mimeType: 'image/png', buffer: Buffer.from('synthetic-finding-photo-2') },
-  ])
-  await findings.locator('.finding-create').getByRole('button', { name: 'Registrar hallazgo', exact: true }).click()
-  await expect(findings.getByRole('button', { name: /Abertura junto al muro/ })).toBeVisible()
-  await expect(findings.locator('.finding-card')).toHaveCount(1)
+  const criterion = page.locator('.criterion-card').first()
+  await criterion.getByRole('button', { name: 'No cumple', exact: true }).click()
+  await expect(criterion.getByRole('status', { name: 'Guardado' })).toBeVisible()
+
+  await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }))
+  await criterion.getByRole('button', { name: 'Fotos · 0/5' }).click()
+  const photo = await evidencePhoto(page)
+  await criterion.locator('input[type="file"]:not([capture])').setInputFiles([photo, { ...photo, name: 'segunda.png' }])
+  await expect(criterion.getByRole('textbox', { name: 'Observación', exact: true })).toBeVisible()
+  await expect(criterion.getByText('Escribe una observación para guardar las fotos.')).toBeVisible()
+  await expect(criterion.getByRole('button', { name: 'Guardar fotos pendientes' })).toBeDisabled()
+  expect(api.evaluations).toHaveLength(1)
+
   await page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }))
   await page.reload()
-  await page.locator('.area-tabs').getByRole('button', { name: /Criterios/ }).click()
-  await findings.getByRole('button', { name: /Abertura junto al muro/ }).click()
-  await expect(findings.getByRole('button', {name:'Apertura · 2 fotos'})).toBeVisible()
-  await expect(findings.getByText('Contacto Laureles')).toBeVisible()
-  await expect(findings.getByText('Revisión guardada en este celular')).toBeVisible()
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await expect(criterion.getByRole('button', { name: 'Fotos · 2/5' })).toBeVisible()
+  await expect(criterion.getByText('Escribe una observación para guardar las fotos.')).toBeVisible()
+  await criterion.getByRole('textbox', { name: 'Observación', exact: true }).fill('Abertura junto al muro')
+  await criterion.getByRole('textbox', { name: 'Observación', exact: true }).press('Tab')
+  await expect(criterion.getByText('Guardado local', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Ver hallazgo anterior' })).toHaveCount(0)
+  await page.reload()
+  await expect(criterion.getByRole('textbox', { name: 'Observación', exact: true })).toHaveValue('Abertura junto al muro')
+  await expect(criterion.getByRole('button', { name: 'Fotos · 2/5' })).toBeVisible()
 })
 
-test('a prior finding can be closed only with evidence and survives offline reload', async ({ page }) => {
+test('resolving a prior finding requires confirmation and removes it after an offline reload', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await setup(page, true)
   await page.goto(`/servicios/${ids.service}/trabajo`)
   await page.getByRole('button', { name: 'Iniciar servicio' }).click()
-  await page.evaluate(() => {
-    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false })
-    window.dispatchEvent(new Event('offline'))
-  })
-  const findings = page.locator('.workspace-panel[aria-labelledby="criteria-title"]')
-  await page.locator('.area-tabs').getByRole('button', { name: /Criterios/ }).click()
-  await findings.getByRole('button', { name: /Abertura junto al muro/ }).click()
-  await findings.getByRole('button', { name: 'Cerrado', exact: true }).click()
-  await findings.getByRole('button', { name: 'Guardar revisión' }).click()
-  await expect(findings.getByText('Para cerrar el hallazgo debes adjuntar una fotografía.')).toBeVisible()
-  await findings.locator('.finding-review').getByRole('button', { name: /Observación/ }).click()
-  await findings.getByLabel('Observación de la visita').fill('Paso sellado')
-  await findings.locator('.finding-review input[type="file"]:not([capture])').setInputFiles({ name: 'cierre.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('synthetic-closure-photo') })
-  await findings.getByRole('button', { name: 'Guardar revisión' }).click()
-  await expect(findings.getByText('Revisado en esta visita · Cerrado')).toBeVisible()
+  await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }))
+  const review = page.getByRole('button', { name: 'Ver hallazgo anterior', exact: true })
+  await review.click()
+  const dialog = page.getByRole('dialog', { name: 'Hallazgo anterior' })
+  await expect(dialog.getByText('Abertura junto al muro', { exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Resuelto', exact: true }).click()
+  const confirmation = page.getByRole('dialog', { name: '¿Marcar como resuelto?' })
+  await confirmation.getByRole('button', { name: 'Volver', exact: true }).click()
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: 'Resuelto', exact: true }).click()
+  await confirmation.getByRole('button', { name: 'Confirmar resolución' }).click()
+  await expect(review).toHaveCount(0)
   await page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }))
   await page.reload()
-  await page.locator('.area-tabs').getByRole('button', { name: /Criterios/ }).click()
-  await findings.getByRole('button', { name: /Abertura junto al muro/ }).click()
-  await expect(findings.getByText('Revisado en esta visita · Cerrado')).toBeVisible()
-  await expect(findings.getByLabel('Observación de la visita')).toHaveValue('Paso sellado')
+  await expect(page.getByRole('heading', { name: 'Criterios', exact: true })).toBeVisible()
+  await expect(review).toHaveCount(0)
 })
 
 test('prepared package survives reload and remains available without connection', async ({ page }) => {
@@ -713,48 +707,36 @@ test('the mobile guided flow highlights pending criteria and points without rest
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
 
-test('an open finding requires one review per visit; sigue igual preserves its state offline', async ({ page }) => {
+test('a previous finding stays available for review and records temporary outcomes offline', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await setup(page, true)
   await page.goto(`/servicios/${ids.service}/trabajo`)
   await page.getByRole('button', { name: 'Iniciar servicio' }).click()
-  await page.locator('.area-tabs').getByRole('button', { name: /Criterios/ }).click()
-  const section = page.locator('.workspace-panel[aria-labelledby="criteria-title"]')
-  await section.getByRole('button', { name: 'Siguiente: Puestos' }).click()
-  await expect(page.locator('.workspace-panel[aria-labelledby="criteria-title"]').getByText('Debes evaluar este criterio para continuar.')).toBeVisible()
-  await page.locator('.area-tabs').getByRole('button', { name: /Criterios/ }).click()
-  await page.evaluate(() => { Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }); window.dispatchEvent(new Event('offline')) })
-  await section.getByRole('button', { name: /Abertura junto al muro/ }).click()
-  await section.getByRole('button', { name: 'Sigue igual' }).click()
-  await section.getByRole('button', { name: 'Guardar revisión' }).click()
-  await expect(section.getByText('Revisado en esta visita · Sigue igual')).toBeVisible()
-  await expect(section.getByText('Abierto', { exact: true })).toBeVisible()
+  await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }))
+  const link = page.getByRole('button', { name: 'Ver hallazgo anterior', exact: true })
+  await link.click()
+  const dialog = page.getByRole('dialog', { name: 'Hallazgo anterior' })
+  await dialog.getByRole('button', { name: 'Sigue igual', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.locator('.previous-finding small').filter({ hasText: 'Sigue igual' })).toBeVisible()
   await page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }))
   await page.reload()
-  await page.locator('.area-tabs').getByRole('button', { name: /Criterios/ }).click()
-  await section.getByRole('button', { name: /Abertura junto al muro/ }).click()
-  await expect(section.getByText('Revisado en esta visita · Sigue igual')).toBeVisible()
-  await section.getByRole('button', { name: 'En proceso', exact: true }).click()
-  await section.getByRole('button', { name: 'Actualizar revisión' }).click()
-  await expect(section.getByText('Revisado en esta visita · En proceso')).toBeVisible()
-  await section.getByRole('button', { name: 'Sigue igual' }).click()
-  await section.getByRole('button', { name: 'Actualizar revisión' }).click()
-  await expect(section.getByText('Revisado en esta visita · Sigue igual')).toBeVisible()
+  await expect(page.locator('.previous-finding small').filter({ hasText: 'Sigue igual' })).toBeVisible()
+  await link.click()
+  await dialog.getByRole('button', { name: 'En proceso', exact: true }).click()
+  await expect(page.locator('.previous-finding small').filter({ hasText: 'En proceso' })).toBeVisible()
 })
-
 
 test('a prior visit photo opens the protected viewer and gracefully reports expired media', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await setup(page, true)
   await page.goto(`/servicios/${ids.service}/trabajo`)
   await page.getByRole('button', { name: 'Iniciar servicio' }).click()
-  await page.locator('.area-tabs').getByRole('button', { name: /Criterios/ }).click()
-  const findings = page.locator('.workspace-panel[aria-labelledby="criteria-title"]')
-  await findings.getByRole('button', { name: /Abertura junto al muro/ }).click()
-  await findings.getByText(/Historial de revisiones/).click()
-  await findings.getByRole('button', { name: 'Ver fotos (1)' }).click()
-  await expect(page.locator('.evidence-viewer__message').getByText('Sin fotos disponibles', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Ver hallazgo anterior', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Hallazgo anterior' }).getByRole('button', { name: 'Ver fotos (1)' }).click()
+  await expect(page.getByRole('dialog', { name: 'Fotos del hallazgo anterior' }).getByText('Foto vencida')).toBeVisible()
   await page.getByRole('button', { name: 'Cerrar visor' }).click()
+  await expect(page.getByRole('dialog', { name: 'Hallazgo anterior' })).toBeVisible()
 })
 
 test('a technician can crop and draw on a photo in the mobile preview before saving it', async ({ page }) => {
@@ -925,95 +907,70 @@ test('a camera capture can be discarded or saved once with its crop and annotati
   expect(saved).toEqual({ width: 96, annotated: true })
 })
 
-test('criterion finding reuses one durable photo and preserves its draft and history after offline reload', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await setup(page, true)
-  await page.goto(`/servicios/${ids.service}/trabajo`)
-  await page.getByRole('button', { name: 'Iniciar servicio' }).click()
-  await page.evaluate(() => { Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }); window.dispatchEvent(new Event('offline')) })
-  const criterion = page.locator('.criterion-card').first()
-  await criterion.getByRole('button', { name: 'No cumple', exact: true }).click()
-  await criterion.getByLabel('Observación', { exact: true }).fill('Grieta junto al muro')
-  await criterion.getByRole('button', { name: /Fotos/ }).click()
-  await criterion.locator('input[type="file"]:not([capture])').setInputFiles({
-    name: 'grieta.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==','base64'),
-  })
-  await expect(criterion.getByRole('button', { name: 'Fotos · 1/5' })).toBeVisible()
-  await criterion.getByRole('button', { name: 'Registrar hallazgo', exact: true }).click()
-  await expect(criterion.getByRole('textbox', { name: 'Descripción', exact: true })).toHaveValue('Grieta junto al muro')
-  await criterion.getByLabel('Recomendación o acción correctiva').fill('Sellar la abertura')
-  await page.getByRole('link', { name: 'Cierre', exact: true }).click()
-  await page.getByRole('link', { name: 'Áreas', exact: true }).click()
-  await expect(criterion.getByLabel('Recomendación o acción correctiva')).toHaveValue('Sellar la abertura')
-  await page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }))
-  await page.reload()
-  await expect(criterion.getByRole('textbox', { name: 'Descripción', exact: true })).toHaveValue('Grieta junto al muro')
-  await expect(criterion.getByLabel('Recomendación o acción correctiva')).toHaveValue('Sellar la abertura')
-  await expect(criterion.getByLabel('Usar las fotos de este criterio (1)')).toBeChecked()
-  await criterion.getByRole('button', { name: 'Registrar hallazgo', exact: true }).click()
-  await expect(criterion.locator('.finding-card')).toHaveCount(1)
-  const captured = await page.evaluate(async () => {
-    const db = await new Promise<IDBDatabase>((resolve,reject) => { const request = indexedDB.open('soluciones-radicales-offline'); request.onsuccess = () => resolve(request.result); request.onerror=() => reject(request.error) })
-    const transaction = db.transaction(['technicianMedia','technicianMutations'],'readonly')
-    const records = await Promise.all(['technicianMedia','technicianMutations'].map(store => new Promise<unknown[]>((resolve,reject) => { const request = transaction.objectStore(store).getAll();request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error) })))
-    db.close()
-    return { photos:records[0]!.length, mutations:records[1] }
-  })
-  expect(captured.photos).toBe(1)
-  expect(captured.mutations).toEqual(expect.arrayContaining([expect.objectContaining({kind:'FINDING_CREATE',criterionId:ids.criterion})]))
-  await expect(page.getByRole('heading', { name: 'Hallazgos del área' })).toBeVisible()
-  await expect(page.locator('.area-tabs button')).toHaveCount(2)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  await page.evaluate(() => window.scrollTo(0,0))
-  await page.screenshot({ path: 'test-results/criterion-findings-mobile.png', fullPage: true })
-  await page.setViewportSize({width:1440,height:900})
-  await page.screenshot({ path: 'test-results/criterion-findings-desktop.png', fullPage: true })
-  await criterion.locator('.finding-card__summary').click()
-  await criterion.getByRole('button', {name:'Apertura · 1 fotos'}).click()
-  await expect(page.getByRole('dialog', {name:'Fotos de apertura'})).toBeVisible()
-  await expect(page.getByRole('dialog').locator('img')).toHaveAttribute('src', /^blob:/)
-})
 
-test('retrying a finding conflict replaces the IndexedDB request and unblocks synchronization', async ({ page }) => {
+test('criterion evidence requests a single linked finding with the same stored photo', async ({ page }) => {
   await setup(page)
-  const requests: string[] = []
-  await page.route(`**/api/technician/services/${ids.service}/areas/${ids.area}/findings`, async route => {
-    if (route.request().method()==='OPTIONS') { await route.fulfill({status:204}); return }
-    const input = route.request().postDataJSON() as {requestId:string;findingId:string;descripcion:string;recomendacionAccion:string}
-    requests.push(input.requestId)
-    if (requests.length===1) { await route.fulfill({status:409,json:{code:'SITE_CONTACT_INVALID',error:'Contacto pendiente de corregir'}}); return }
-    await route.fulfill({json:{finding:{id:input.findingId,servicioAperturaId:ids.service,fechaApertura:'2026-10-26T14:00:00Z',
-      descripcion:input.descripcion,recomendacionAccion:input.recomendacionAccion,evidenciasAperturaStoragePaths:[],estado:'ABIERTO',
-      responsableNombre:'Contacto Laureles',responsableCorreo:null,servicioCierreId:null,fechaCierre:null,
-      evidenciasCierreStoragePaths:[],observacionCierre:null,version:1}}})
-  })
-  await page.goto(`/servicios/${ids.service}/trabajo`)
-  await page.getByRole('button',{name:'Iniciar servicio'}).click()
-  const general = page.locator('.general-findings')
-  await page.route('**/findings/*/media/upload-url', async route => {
+  const path = `services/${ids.service}/criteria/${ids.criterion}/evidence/test.jpg`
+  await page.route('**/criteria/*/media/upload-url', async route => {
     if (route.request().method() === 'OPTIONS') { await route.fulfill({ status: 204 }); return }
-    await route.fulfill({ json: { storagePath: 'demo/finding.jpg', url: 'https://r2.example.test/demo/finding.jpg' } })
+    await route.fulfill({ json: { storagePath: path, url: 'https://r2.example.test/demo/criterion.jpg' } })
   })
-  await page.route('https://r2.example.test/demo/finding.jpg', route => route.fulfill({
+  await page.route('https://r2.example.test/demo/criterion.jpg', route => route.fulfill({
     status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'PUT, OPTIONS', 'access-control-allow-headers': 'content-type' },
   }))
-  await page.getByRole('button', { name: 'Dejar en seguimiento', exact: true }).click()
-  const form = page.locator('.finding-create')
-  await form.locator('input[type="file"]:not([capture])').setInputFiles(await evidencePhoto(page))
-  await form.getByRole('button', { name: 'Registrar hallazgo', exact: true }).click()
-  await expect.poll(() => requests.length).toBe(1)
+  const evaluations: unknown[] = []
+  await page.route(`**/api/technician/services/${ids.service}/criteria/${ids.criterion}`, async route => {
+    if (route.request().method() === 'OPTIONS') { await route.fulfill({ status: 204 }); return }
+    const input = route.request().postDataJSON() as { observation: string; evaluation: 'NC'; trackFinding: boolean; evidenceStoragePaths: string[] }
+    evaluations.push(input)
+    const source = servicePackage('EN_PROCESO').areas[0]!.criterios[0]!
+    const criterion = { ...source, evaluacion: input.evaluation, observacion: input.observation, version: evaluations.length + 1,
+      evidenciasStoragePaths: input.evidenceStoragePaths }
+    await route.fulfill({ json: { criterion, removedEvidenceStoragePaths: [] } })
+  })
+  await page.goto(`/servicios/${ids.service}/trabajo`)
+  await page.getByRole('button', { name: 'Iniciar servicio' }).click()
+  const criterion = page.locator('.criterion-card').first()
+  await criterion.getByRole('button', { name: 'Fotos · 0/5' }).click()
+  await criterion.locator('input[type="file"]:not([capture])').setInputFiles(await evidencePhoto(page))
+  await criterion.getByRole('button', { name: 'No cumple', exact: true }).click()
+  await expect(criterion.getByText('Escribe una observación para guardar las fotos.')).toBeVisible()
+  expect(evaluations).toHaveLength(0)
+  await criterion.getByRole('textbox', { name: 'Observación', exact: true }).fill('Hallazgo registrado desde el criterio')
+  await criterion.getByRole('textbox', { name: 'Observación', exact: true }).press('Tab')
+  await expect.poll(() => evaluations.length).toBe(1)
+  expect(evaluations[0]).toMatchObject({ observation: 'Hallazgo registrado desde el criterio', trackFinding: true, evidenceStoragePaths: [path] })
+  await expect(criterion.getByRole('status', { name: 'Guardado' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Ver hallazgo anterior' })).toHaveCount(0)
+})
+
+test('the service conflict action opens the prior finding and retries the review', async ({ page }) => {
+  await setup(page, true)
+  const requestIds: string[] = []
+  const remote = { ...servicePackage('EN_PROCESO', true).areas[0]!.hallazgos[0]!, version: 2 }
+  await page.route(`**/api/technician/services/${ids.service}/areas/${ids.area}/findings/${ids.finding}/status`, async route => {
+    if (route.request().method() === 'OPTIONS') { await route.fulfill({ status: 204 }); return }
+    const input = route.request().postDataJSON() as { requestId: string; version: number }
+    requestIds.push(input.requestId)
+    if (requestIds.length === 1) {
+      await route.fulfill({ status: 409, json: { code: 'VERSION_CONFLICT', error: 'Cambió el hallazgo.', details: { remote } } })
+      return
+    }
+    expect(input.version).toBe(2)
+    await route.fulfill({ json: { finding: { ...remote, estado: 'EN_PROCESO', resultadoSeguimiento: 'EN_PROCESO', version: 3 } } })
+  })
+  await page.goto(`/servicios/${ids.service}/trabajo`)
+  await page.getByRole('button', { name: 'Iniciar servicio' }).click()
+  await page.getByRole('button', { name: 'Ver hallazgo anterior', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Hallazgo anterior' })
+  await dialog.getByRole('button', { name: 'En proceso', exact: true }).click()
+  await expect(dialog.getByRole('alert')).toContainText('Cambió el hallazgo.')
+  await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click()
   await page.getByRole('navigation', { name: 'Ruta de navegación' }).getByRole('link', { name: 'Casa Verde' }).click()
   await page.getByRole('button', { name: 'Ver conflicto' }).click()
-  await expect(general.getByRole('button', { name: /Hallazgo en Cocina/ })).toHaveAttribute('aria-expanded', 'true')
-  await expect(general.locator('.finding-card__conflict')).toBeVisible()
-  await general.getByRole('button',{name:'Reintentar',exact:true}).click()
-  await expect(general.locator('.finding-card__conflict')).toHaveCount(0)
-  await expect.poll(()=>requests.length).toBe(2)
-  expect(requests[1]).not.toBe(requests[0])
-  await expect.poll(async()=>page.evaluate(async()=>{
-    const db=await new Promise<IDBDatabase>((resolve,reject)=>{const open=indexedDB.open('soluciones-radicales-offline');open.onsuccess=()=>resolve(open.result);open.onerror=()=>reject(open.error)})
-    const count=await new Promise<number>((resolve,reject)=>{const request=db.transaction('technicianMutations','readonly').objectStore('technicianMutations').count();request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)})
-    db.close()
-    return count
-  })).toBe(0)
+  await expect(dialog.getByText('Abertura junto al muro')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Reintentar', exact: true }).click()
+  await expect.poll(() => requestIds.length).toBe(2)
+  expect(requestIds[1]).not.toBe(requestIds[0])
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
 })

@@ -263,6 +263,7 @@ export async function saveTechnicianCriterionEvaluation(
   evaluation: MipEvaluation,
   observation: string,
   evidenceStoragePaths: string[] = [],
+  trackFinding = false,
 ): Promise<TechnicianCriterionEvaluationResult> {
   const service = await assignedServiceState(client, userId, serviceId, true)
   if (service.tipo_servicio !== 'PRINCIPAL' || service.estado !== 'EN_PROCESO') {
@@ -284,6 +285,9 @@ export async function saveTechnicianCriterionEvaluation(
     throw new ApiError(409, 'El criterio cambió. Conservamos tu respuesta para que decidas cómo continuar.', 'VERSION_CONFLICT', { remote: current })
   }
   const normalizedObservation = observation.trim()
+  if (trackFinding && evidenceStoragePaths.length && !normalizedObservation) {
+    throw new ApiError(422, 'Escribe una observación para las fotos del criterio.', 'VALIDATION')
+  }
   const removedEvidenceStoragePaths = current.evidenciasStoragePaths.filter(path => !evidenceStoragePaths.includes(path))
   const { rows } = await client.query<TechnicianCriterion>(`update public.evaluaciones_mip_area set evaluacion=$3,observacion=$4
     ,evidencias_storage_paths=$5::jsonb
@@ -298,7 +302,29 @@ export async function saveTechnicianCriterionEvaluation(
     hasObservation: Boolean(normalizedObservation),
     evidenceCount: evidenceStoragePaths.length,
   })
-  return { criterion: rows[0]!, removedEvidenceStoragePaths: await unreferencedFindingPhotos(client, removedEvidenceStoragePaths) }
+  const finding = trackFinding && evidenceStoragePaths.length
+    ? await saveCriterionFinding(client, userId, serviceId, deviceId, lockToken, current.areaId, criterionId, normalizedObservation, evidenceStoragePaths)
+    : undefined
+  return { criterion: rows[0]!, finding, removedEvidenceStoragePaths: await unreferencedFindingPhotos(client, removedEvidenceStoragePaths) }
+}
+
+async function saveCriterionFinding(client: PoolClient, userId: string, serviceId: string, deviceId: string,
+  lockToken: string, areaId: string, criterionId: string, observation: string, paths: string[]): Promise<TechnicianFinding> {
+  const existing = (await client.query<{ id: string }>(`select id from public.hallazgos
+    where servicio_apertura_id=$1 and evaluacion_apertura_id=$2
+    order by (id=$2) desc, fecha_apertura, id limit 1`, [serviceId, criterionId])).rows[0]
+  if (!existing) {
+    const { finding } = await createTechnicianFinding(client, userId, serviceId, deviceId, lockToken, areaId, criterionId,
+      { criterionId, descripcion: observation, recomendacionAccion: 'Revisar en la próxima visita.' }, paths)
+    return finding
+  }
+  if (existing.id === criterionId) await client.query(`update public.hallazgos
+    set descripcion=$2,evidencias_apertura_storage_paths=$3::jsonb
+    where id=$1 and (descripcion is distinct from $2 or evidencias_apertura_storage_paths is distinct from $3::jsonb)`,
+  [criterionId, observation, JSON.stringify(paths)])
+  const finding = await getFinding(client, existing.id, serviceId)
+  if (!finding) throw new ApiError(500, 'No fue posible recuperar el Hallazgo del criterio.', 'UNEXPECTED')
+  return finding
 }
 
 type TechnicianDeviceReviewContext = Pick<TechnicianDevice, 'id' | 'dispositivoId' | 'numero' | 'ubicacion' | 'tipoCodigo' | 'estadoAnterior' | 'plagas'> & {
@@ -536,7 +562,7 @@ export async function saveTechnicianFindingStatus(
     throw new ApiError(409, 'No se puede modificar la evaluación histórica.', 'FINDING_CLOSED')
   }
   const merged = [...new Set([...(previous?.evidencias_storage_paths ?? []), ...evidenceStoragePaths])]
-  if (merged.length > 10 || (input.estado === 'CERRADO' && !merged.length)) {
+  if (merged.length > 10 || (input.estado === 'CERRADO' && !merged.length && !input.confirmResolved)) {
     throw new ApiError(422, input.estado === 'CERRADO'
       ? 'Adjunta una fotografía para cerrar el Hallazgo.' : 'Puedes agregar hasta diez fotos por revisión.', 'VALIDATION')
   }
@@ -546,9 +572,10 @@ export async function saveTechnicianFindingStatus(
       servicio_cierre_id=case when $2='CERRADO' then $3::uuid else null end,
       fecha_cierre=case when $2='CERRADO' then now() else null end,
       evidencias_cierre_storage_paths=case when $2='CERRADO' then $4::jsonb else null end,
-      observacion_cierre=case when $2='CERRADO' then nullif($5,'') else null end
+      observacion_cierre=case when $2='CERRADO' then nullif($5,'') else null end,
+      cierre_confirmado=($2='CERRADO' and $6::boolean)
       where id=$1`,
-    [findingId, nextState, serviceId, JSON.stringify(merged), input.observacionCierre.trim()])
+    [findingId, nextState, serviceId, JSON.stringify(merged), input.observacionCierre.trim(), input.confirmResolved === true])
   await client.query(`insert into public.hallazgo_seguimientos
       (hallazgo_id,servicio_id,resultado,estado_anterior,tecnico_id,observacion,evidencias_storage_paths)
       values($1,$2,$3,$4,$5,nullif($6,''),$7::jsonb)
@@ -561,7 +588,7 @@ export async function saveTechnicianFindingStatus(
   if (!finding) throw new ApiError(500, 'No fue posible recuperar la evaluación guardada.', 'UNEXPECTED')
   await audit(client, userId, 'SERVICIO_HALLAZGO_EVALUADO', serviceId, {
     areaId, findingId, previousOutcome: current.resultadoSeguimiento ?? null,
-    outcome: input.estado, evidenceCount: merged.length, previousState: current.estado,
+    outcome: input.estado, evidenceCount: merged.length, previousState: current.estado, confirmResolved: input.confirmResolved === true,
   })
   return { finding }
 }

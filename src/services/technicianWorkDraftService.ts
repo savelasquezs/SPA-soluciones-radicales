@@ -37,27 +37,6 @@ export async function clearAreaAccessDraft(actorId: string, serviceId: string, a
   await (await database()).delete('drafts', key(actorId, serviceId, areaId, 'access', areaId))
 }
 
-export interface FindingWorkDraft {
-  description: string
-  recommendation: string
-  note: string
-  outcome: import('@/types/technicianServices').FindingReview | null
-  photos: File[]
-  useEvidence: boolean
-  open: boolean
-}
-export async function loadFindingWorkDraft(actorId: string, serviceId: string, areaId: string, itemId: string): Promise<Partial<FindingWorkDraft> | null> {
-  const value = await (await database()).get('drafts', key(actorId, serviceId, areaId, 'finding', itemId)) as FindingWorkDraft | undefined
-  if (!value || typeof value.description !== 'string' || typeof value.note !== 'string' || !Array.isArray(value.photos)) return null
-  return value
-}
-export async function saveFindingWorkDraft(actorId: string, serviceId: string, areaId: string, itemId: string, value: FindingWorkDraft | null): Promise<void> {
-  const db = await database()
-  const storageKey = key(actorId, serviceId, areaId, 'finding', itemId)
-  if (value) await db.put('drafts', value, storageKey)
-  else await db.delete('drafts', storageKey)
-}
-
 export async function loadCriterionPhotos(actorId: string, serviceId: string, areaId: string, ids: string[]): Promise<Record<string, File[]>> {
   const db = await database()
   const values = await Promise.all(ids.map(async id => {

@@ -191,13 +191,13 @@ El Técnico ve los Productos en solo lectura. La dosis y los métodos visibles a
 
 ## Hallazgos integrados en los criterios
 
-Decisión aprobada el 26 de octubre de 2026. Cada Área tiene dos pestañas: **Criterios y hallazgos** y **Puestos**. La navegación libre conserva borradores; el avance guiado comprueba primero evaluaciones y seguimientos y, al salir de Puestos, el Área completa.
+Cada Área tiene dos pestañas, **Criterios** y **Puestos**. La navegación conserva borradores. El avance guiado comprueba las evaluaciones, las revisiones pendientes y los puestos.
 
-Un criterio puede tener varios hallazgos. El Técnico captura observación y fotos una sola vez y elige explícitamente **Registrar hallazgo** dentro del criterio. La descripción se precarga con lo observado y se completa la recomendación/acción. Puede usar las fotos ya capturadas o añadir otras, sin duplicar archivos. CP y NC hacen visible la observación, pero no crean hallazgos automáticamente. C y NA nunca cierran ni ocultan un hallazgo por sí solos.
+Una foto confirmada en el criterio hace obligatoria la observación. Guardar la evaluación con observación y una o más fotos crea el hallazgo en la misma operación y reutiliza las fotografías. Los cambios del mismo criterio durante esa visita actualizan el hallazgo asociado.
 
-El backend vincula el hallazgo con la identidad del criterio, la evaluación de apertura y su nombre congelado; comprueba Servicio, Área y pertenencia de cada evidencia. Renombrar o desactivar el catálogo no cambia el histórico. No se clasifican los hallazgos anteriores por similitud textual: permanecen en **Otros hallazgos del Área**, junto a los generales y a los que corresponden a criterios que ya no aplican. No desaparecen por un cambio de catálogo.
+El backend vincula el hallazgo con la identidad del criterio, la evaluación de apertura y su nombre congelado. Comprueba Servicio, Área y pertenencia de cada evidencia. Los hallazgos históricos sin un criterio vigente se pueden revisar desde el Área.
 
-La apertura conserva descripción, recomendación y el responsable histórico obtenido por el backend desde el contacto principal de la Sede. Las fotos de apertura son opcionales. Un hallazgo nuevo permanece abierto durante su Servicio de origen. En una visita posterior se registra **Sigue igual**, **En proceso** o **Cerrado**, con la observación y las fotos de esa visita; Cierre exige al menos una fotografía. Sigue igual conserva el estado anterior. La revisión puede corregirse durante el mismo Servicio en proceso y no reescribe revisiones finalizadas.
+En una visita posterior, **Ver hallazgo anterior** abre las fotos y la descripción del hallazgo. El técnico elige **Sigue igual**, **En proceso** o **Resuelto**. La resolución requiere confirmación y retira el enlace del recorrido. Se registra en el historial junto con el Servicio y el técnico que la confirmó.
 
 Las evidencias compartidas conservan un único objeto privado. Quitar su asociación con un criterio no autoriza borrar el archivo si respalda un hallazgo o seguimiento. La conservación se determina por el plazo más largo de todas sus referencias vigentes. Se conservan los límites actuales de cinco fotos por criterio y diez por apertura/revisión de hallazgo.
 
@@ -272,15 +272,15 @@ No se incluyen en esta entrega los cambios estructurales del Puesto de monitoreo
 ## Navegación compacta del Técnico, criterios y firmas
 
 - Criterios: «Marcar pendientes como C» evalúa exclusivamente criterios sin calificación y conserva CP/NC/NA. El guardado reutiliza la cola idempotente offline existente; cada criterio puede corregirse individualmente.
-- CP y NC muestran una sugerencia de observación/foto, nunca una obligatoriedad añadida.
-- Las revisiones de hallazgos conservan fotos y observación por visita; el resultado se puede corregir en la misma visita, incluso después de marcarlo cerrado, sin modificar visitas anteriores. El cierre requiere al menos una evidencia fotográfica.
+- CP y NC sugieren documentar lo observado. La observación es obligatoria cuando el criterio tiene fotos.
+- Las revisiones de hallazgos conservan su historial por visita. El Técnico confirma la resolución y el enlace se retira del recorrido.
 - Las fotos históricas se consultan mediante enlaces privados autorizados desde el técnico o administrador. Si R2 ya no conserva el archivo, el visor muestra «Sin fotos disponibles» sin borrar su referencia.
 - El visor de fotos nuevas incluye anotación táctil y recorte antes de guardarlas; los originales históricos permanecen inmutables.
 - La revisión y cierre usa mensajes compactos; una finalización confirmada abre opcionalmente el diálogo de enviar el informe. Un cierre offline no dispara envío prematuro.
 - Marcar criterios pendientes como C desplaza al pie de navegación para continuar.
 - Observaciones sin evaluación se guardan como borradores locales asociados al Técnico, Servicio y Área. No bloquean pestañas ni selector.
 - Al pulsar Siguiente en Criterios o Puestos, se identifica el primer pendiente, se abre el puesto/hallazgo si aplica, se desplaza hasta el control y aparece validación contextual. Las pestañas continúan libres.
-- En Hallazgos, Siguiente Área/Cierre valida Criterios, Puestos y seguimientos previos, no la existencia obligatoria de hallazgos nuevos.
+- Siguiente Área/Cierre valida Criterios, Puestos y seguimientos previos. La apertura de hallazgos depende de las fotos registradas en los criterios.
 - Cierre: nombre de firma del cliente precargado del contacto principal de la Sede, siempre editable sin modificar el contacto de origen. La validación final del servidor incluye seguimientos previos.
 - Disposición móvil compacta, zonas táctiles de 44 px y temas claro/oscuro mediante tokens de diseño existentes.
 
