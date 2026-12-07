@@ -1,0 +1,16 @@
+{
+  "title":"Gestión de certificados",
+  "subtitle":"Plantillas Word, vigencia, generación y envío",
+  "segments":[
+    {"id":"intro","text":"Aprende a configurar las plantillas de certificados y a generar los documentos de una visita finalizada."},
+    {"id":"templates","text":"En Configuración, abre Certificados. En Plantillas hay un Word general para Establecimiento y otro para Vehículo."},
+    {"id":"variables","text":"Consulta el catálogo de variables disponibles. Conserva la solicitud y las fechas, y usa el nombre del negocio o la placa según el tipo."},
+    {"id":"word","text":"Selecciona un archivo Word en formato DOCX y guarda la plantilla general. La vigencia se configura en el Cliente Negocio o en su Sede para vehículos."},
+    {"id":"preview","text":"Usa Probar PDF para revisar la plantilla con datos de prueba. Ese documento no tiene validez."},
+    {"id":"select","text":"En Generar y enviar, selecciona el negocio, la sede y el servicio principal finalizado."},
+    {"id":"generate","text":"Elige el tipo y pulsa Generar PDF. Revisa el documento disponible y sus fechas."},
+    {"id":"replace","text":"Al regenerar un documento vigente, confirma el reemplazo. Se conservan las fechas originales y el historial."},
+    {"id":"send","text":"El envío se hace por separado. Revisa los documentos y destinatarios antes de confirmar Enviar correo."},
+    {"id":"outro","text":"Ya puedes preparar plantillas y administrar los certificados vinculados a una visita."}
+  ]
+}

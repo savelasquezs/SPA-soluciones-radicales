@@ -52,5 +52,14 @@
     "output": "clientes-gestion-sedes-v1.mp4",
     "artifact": "documentation-video-clientes-gestion-sedes-v1",
     "metadataTitle": "Gestión de sedes · Manual de usuario"
+  },
+  "certificados-gestion-v1": {
+    "id": "certificados-gestion-v1",
+    "narration": "e2e/documentation/certificates.narration.json",
+    "spec": "e2e/documentation/certificates.docs.spec.ts",
+    "storyboard": "e2e/documentation/certificates.storyboard.md",
+    "output": "certificados-gestion-v1.mp4",
+    "artifact": "documentation-video-certificados-gestion-v1",
+    "metadataTitle": "Gestión de certificados · Manual de usuario"
   }
 }
