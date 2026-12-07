@@ -1,0 +1,38 @@
+{
+  "title": "Gestión de hallazgos",
+  "subtitle": "Apertura, seguimiento, evidencias y cierre",
+  "segments": [
+    {
+      "id": "intro",
+      "text": "Aprende a documentar un hallazgo, revisar los pendientes de visitas anteriores y registrar su cierre."
+    },
+    {
+      "id": "open",
+      "text": "En el área del servicio, abre Criterios. En el criterio que corresponde, selecciona Fotos y observación."
+    },
+    {
+      "id": "describe",
+      "text": "Describe qué encontraste y agrega una foto. Cuando agregas una foto, la observación es obligatoria."
+    },
+    {
+      "id": "save",
+      "text": "Guarda la evaluación. Con la observación y la fotografía se registra el hallazgo asociado al criterio. Sin conexión se conserva en este celular."
+    },
+    {
+      "id": "follow-up",
+      "text": "En Ver hallazgo anterior revisa el pendiente. Elige Sigue igual o En proceso si la corrección todavía no está completa."
+    },
+    {
+      "id": "close",
+      "text": "Si el problema se corrigió, pulsa Resuelto y confirma la resolución. El hallazgo sale de los pendientes del recorrido."
+    },
+    {
+      "id": "confirm",
+      "text": "La resolución conserva su historial. Si trabajas sin conexión, conserva el mismo celular hasta sincronizar."
+    },
+    {
+      "id": "outro",
+      "text": "Ya puedes registrar y dar seguimiento a los hallazgos sin perder el contexto de visitas anteriores."
+    }
+  ]
+}

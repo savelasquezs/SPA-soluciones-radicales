@@ -52,5 +52,14 @@
     "output": "clientes-gestion-sedes-v1.mp4",
     "artifact": "documentation-video-clientes-gestion-sedes-v1",
     "metadataTitle": "Gestión de sedes · Manual de usuario"
+  },
+  "tecnico-hallazgos-v1": {
+    "id": "tecnico-hallazgos-v1",
+    "narration": "e2e/documentation/tech-findings.narration.json",
+    "spec": "e2e/documentation/tech-findings.docs.spec.ts",
+    "storyboard": "e2e/documentation/tech-findings.storyboard.md",
+    "output": "tecnico-hallazgos-v1.mp4",
+    "artifact": "documentation-video-tecnico-hallazgos-v1",
+    "metadataTitle": "Gestión de hallazgos · Manual de usuario"
   }
 }
