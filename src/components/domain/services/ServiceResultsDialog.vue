@@ -121,7 +121,7 @@ function certificates():void{
           <thead><tr><th>Área / Puesto</th><th>Estado</th><th>Capturas</th><th>Evidencia</th></tr></thead>
           <tbody><tr v-for="(point,index) in points" :key="index">
             <td><strong>{{ point.numero }} · {{ point.tipo }}</strong><small>{{ point.area }}<template v-if="point.ubicacion"> · {{ point.ubicacion }}</template></small></td>
-            <td>{{ point.estado||'—' }}</td>
+            <td>{{ point.instalado ? 'Instalado' : point.estado || '—' }}</td>
             <td>{{ point.capturas.length?point.capturas.map(c=>c.plagaNombreSnapshot+': '+c.cantidad).join(', '):'Sin capturas' }}<small v-if="point.observaciones">{{ point.observaciones }}</small></td>
             <td><button v-if="point.foto" class="photo-action" @click="openEvidence(point.foto)">Ver foto</button><span v-else class="muted">—</span></td>
           </tr></tbody>

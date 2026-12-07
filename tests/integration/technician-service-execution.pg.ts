@@ -548,6 +548,25 @@ describe('technician service execution · real PostgreSQL', () => {
     await expect(transaction(client => createTechnicianDevice(client, value.technician, value.service, phoneId, session.lock.token,
       area.id, randomUUID(), randomUUID(), { ...input, numero: 'D-01' }))).rejects.toMatchObject({ code: 'DEVICE_NUMBER_CONFLICT' })
     expect(Number((await pool.query("select count(*) from public.auditoria where registro_id=$1 and accion='SERVICIO_DISPOSITIVO_CREADO'", [value.service])).rows[0].count)).toBe(1)
+    for (const serviceArea of session.package.areas) {
+      for (const criterion of serviceArea.criterios) {
+        await transaction(client => saveTechnicianCriterionEvaluation(client, value.technician, value.service,
+          phoneId, session.lock.token, criterion.id, criterion.version, 'C', ''))
+      }
+    }
+    const finish = () => transaction(client => finalizeTechnicianService(client, value.technician, value.service,
+      phoneId, session.lock.token, 'services/tech.png', 'services/client.png', 'Cliente de prueba'))
+    await expect(finish()).rejects.toMatchObject({ code: 'SERVICE_INCOMPLETE' })
+    await transaction(client => saveTechnicianDeviceReview(client, value.technician, value.service, phoneId,
+      session.lock.token, area.dispositivos[0]!.id, randomUUID(), 0,
+      { estadoObservado: 'ACTIVO', capturas: [], consumo: '', productoQuimico: '', antidoto: '', observaciones: '' }, null))
+    const completed = await finish()
+    expect(completed.package.service.estado).toBe('FINALIZADO')
+    expect(completed.package.areas.flatMap(item => item.dispositivos).find(device => device.id === serviceDeviceId))
+      .toMatchObject({ creadoDuranteServicio: true, revisado: false, revision: null })
+    const report = await transaction(client => loadServiceResultsData(client, value.service))
+    expect(report.areas.flatMap(item => item.puntos).find(point => point.numero === 'D-02'))
+      .toMatchObject({ instalado: true, estado: null, capturas: [] })
   })
 
   it('keeps one persistent mobile editor until an administrator releases the service', async () => {

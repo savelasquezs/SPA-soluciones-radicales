@@ -35,6 +35,7 @@ const observations = ref('')
 const photo = ref<File | null>(null)
 const captureError = ref('')
 const photoError = ref('')
+const canExpand = computed(() => !props.device.creadoDuranteServicio || Boolean(props.device.revision || props.mutation))
 const disabled = computed(() => !props.editable || props.syncing || props.creationMutation?.status === 'CONFLICT' || props.mutation?.status === 'CONFLICT' || props.mutation?.status === 'SENDING')
 const photoRequired = computed(() => technicianDevicePhotoRequired(props.device.estadoAnterior, state.value))
 const hasStoredPhoto = computed(() => Boolean(props.device.revision?.fotoStoragePath || props.device.revision?.fotoLocalId))
@@ -115,7 +116,9 @@ function save(): void {
 
 <template>
   <article class="device-card">
-    <button class="device-summary" type="button" :aria-expanded="expanded" :aria-controls="`device-review-${device.id}`" @click="emit('toggle')">
+    <component :is="canExpand ? 'button' : 'div'" class="device-summary" :type="canExpand ? 'button' : undefined"
+      :aria-expanded="canExpand ? expanded : undefined" :aria-controls="canExpand ? `device-review-${device.id}` : undefined"
+      @click="canExpand && emit('toggle')">
       <span class="device-summary__copy">
         <strong>{{ device.numero ? `Puesto ${device.numero}` : 'Puesto nuevo' }}</strong>
         <small v-if="device.ubicacion || device.tipoNombre">{{ [device.ubicacion, device.tipoNombre].filter(Boolean).join(' · ') }}</small>
@@ -124,10 +127,11 @@ function save(): void {
       <StatusBadge v-else-if="creationMutation" tone="warning">{{ creationMutation.status === 'SENDING' ? 'Creando' : 'Creación local' }}</StatusBadge>
       <StatusBadge v-else-if="mutation?.status === 'CONFLICT'" tone="warning">Conflicto</StatusBadge>
       <StatusBadge v-else-if="mutation" tone="warning">{{ mutation.status === 'SENDING' ? (syncing ? 'Sincronizando' : 'Reintento pendiente') : 'Guardado local' }}</StatusBadge>
+      <StatusBadge v-else-if="!canExpand" tone="success">Instalado</StatusBadge>
       <StatusBadge v-else :tone="device.revisado ? 'success' : 'neutral'">{{ device.revisado ? 'Revisado' : 'Pendiente' }}</StatusBadge>
-      <ChevronDown :size="18" aria-hidden="true" :class="{ 'device-summary__chevron--open': expanded }" />
-    </button>
-    <div v-if="expanded" :id="`device-review-${device.id}`" class="device-form">
+      <ChevronDown v-if="canExpand" :size="18" aria-hidden="true" :class="{ 'device-summary__chevron--open': expanded }" />
+    </component>
+    <div v-if="expanded && canExpand" :id="`device-review-${device.id}`" class="device-form">
       <p class="device-context"><span v-if="device.creadoDuranteServicio">Creado en este servicio · </span>{{ device.clasificacion === 'VOLADORES' ? 'Voladores' : 'Rastreros' }}</p>
       <section class="monitoring-block" :aria-labelledby="`trap-title-${device.id}`">
         <header><div><h4 :id="`trap-title-${device.id}`">Trampa</h4><p>{{ device.tipoNombre }}</p></div></header>
@@ -187,6 +191,7 @@ function save(): void {
 <style scoped>
 .device-card { overflow:hidden; border:1px solid var(--border); border-radius:var(--radius); }
 .device-summary { display:grid; min-height:58px; width:100%; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:0.65rem; border:0; background:var(--surface); padding:0.75rem; color:var(--text); text-align:left; cursor:pointer; }
+.device-summary:not(button) { grid-template-columns:minmax(0,1fr) auto; cursor:default; }
 .device-summary__copy { display:grid; min-width:0; gap:0.15rem; overflow-wrap:anywhere; }
 .device-summary small, .device-context, .device-empty, .block-heading p, .monitoring-block header p, .pest-captures__heading span, .stored-evidence { color:var(--text-secondary); }
 .device-summary__chevron--open { transform:rotate(180deg); }

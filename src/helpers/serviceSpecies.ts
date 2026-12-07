@@ -72,12 +72,13 @@ export function buildCapturePointSummary(areas:ServiceAreaResult[]){
   const rows:CapturePointRow[]=points.filter(p=>p.capturas.some(c=>c.cantidad>0))
   const reviewed=points.filter(point=>point.estado!==null).length
   const captured=rows.length
+  const installed=points.filter(point=>point.instalado).length
   return {
-    rows, reviewed, captured,
+    rows, reviewed, captured, installed,
     total:rows.reduce((sum,p)=>sum+p.capturas.reduce((n,c)=>n+Math.max(0,c.cantidad),0),0),
     withoutCaptures:points.filter(p=>p.estado!==null && !p.capturas.some(c=>c.cantidad>0)).length,
-    withoutReview:points.length-reviewed,
-    attention:points.filter(p=>Boolean(p.foto||p.observaciones?.trim()||
+    withoutReview:points.length-reviewed-installed,
+    attention:points.filter(p=>Boolean(p.instalado||p.foto||p.observaciones?.trim()||
       (p.estado!==null && p.estado!=='ACTIVO' && p.estado!=='BUENO'))),
   }
 }

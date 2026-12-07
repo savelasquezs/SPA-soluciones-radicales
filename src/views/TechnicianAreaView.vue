@@ -14,7 +14,7 @@ import TechnicianFindingCard from '@/components/domain/services/TechnicianFindin
 import TechnicianNewDeviceEditor from '@/components/domain/services/TechnicianNewDeviceEditor.vue'
 import TechnicianSiteAreaDialog from '@/components/domain/services/TechnicianSiteAreaDialog.vue'
 import '@/components/domain/services/services.css'
-import { nextTechnicianRouteStep, orderedTechnicianAreas, technicianAreaIssues, technicianAreaResolved, type TechnicianAreaIssue } from '@/helpers/technicianServices'
+import { nextTechnicianRouteStep, orderedTechnicianAreas, technicianAreaIssues, technicianAreaResolved, technicianDeviceReviewPending, type TechnicianAreaIssue } from '@/helpers/technicianServices'
 import { useTechnicianServicesStore } from '@/stores/technicianServices'
 import { clearAreaAccessDraft, loadAreaAccessDraft, loadCriterionDrafts, saveAreaAccessDraft, saveCriterionNote, type AreaAccessDraft } from '@/services/technicianWorkDraftService'
 import type { MipEvaluation, TechnicianArea, TechnicianAreaAccessMutation, TechnicianCriterionEvaluationMutation, TechnicianDeviceCreationInput, TechnicianDeviceCreationMutation, TechnicianDeviceReviewInput, TechnicianDeviceReviewMutation, TechnicianFindingCreateMutation, TechnicianFindingStatusInput, TechnicianFindingStatusMutation } from '@/types/technicianServices'
@@ -65,7 +65,8 @@ const pendingCriteria = computed(() => currentArea.value?.criterios.filter(item 
 const waitingForCriteria = computed(() => Boolean(currentArea.value?.creacionPendiente && !currentArea.value.criterios.length))
 const showBulkAction = computed(() => canEditRoute.value && !currentArea.value?.sinAcceso
   && activeTab.value === 'CRITERIA' && pendingCriteria.value > 0)
-const pendingPoints = computed(() => currentArea.value?.dispositivos.filter(item => !item.revisado).length ?? 0)
+const pendingPoints = computed(() => orderedDevices.value.filter(technicianDeviceReviewPending).length)
+const reviewablePoints = computed(() => orderedDevices.value.filter(item => !item.creadoDuranteServicio || item.revisado).length)
 const reviewableFindings = computed(() => findings.value.filter(finding =>
   (finding.servicioAperturaId !== serviceId.value && finding.estado !== 'CERRADO')
   || findingMutation(finding.id)?.status === 'CONFLICT'))
@@ -671,7 +672,7 @@ async function retryDevice(serviceDeviceId: string): Promise<void> {
       </section>
 
       <section v-show="!currentArea.sinAcceso && activeTab === 'POINTS'" class="workspace-panel" aria-labelledby="points-title">
-        <header class="workspace-panel__actions"><div><h2 id="points-title">Puestos de monitoreo</h2><p>{{ currentArea.dispositivos.length - pendingPoints }} de {{ currentArea.dispositivos.length }} revisados</p></div><BaseButton v-if="canEditRoute && packageValue?.deviceTypes?.length" size="compact" variant="secondary" :disabled="newDeviceSaving" @click="newDeviceOpen = true"><Plus :size="17" aria-hidden="true" />Agregar puesto</BaseButton></header>
+        <header class="workspace-panel__actions"><div><h2 id="points-title">Puestos de monitoreo</h2><p v-if="reviewablePoints">{{ reviewablePoints - pendingPoints }} de {{ reviewablePoints }} revisados</p></div><BaseButton v-if="canEditRoute && packageValue?.deviceTypes?.length" size="compact" variant="secondary" :disabled="newDeviceSaving" @click="newDeviceOpen = true"><Plus :size="17" aria-hidden="true" />Agregar puesto</BaseButton></header>
         <TechnicianNewDeviceEditor v-if="newDeviceOpen" :device-types="packageValue?.deviceTypes ?? []" :conflict="creationConflict" :saving="newDeviceSaving" @save="saveNewDevice" @cancel="newDeviceOpen = false" @discard="discardNewDevice" />
         <p v-else-if="canEditRoute && !packageValue?.deviceTypes?.length" class="area-empty">No hay trampas disponibles en el paquete del servicio.</p>
         <p v-if="!currentArea.dispositivos.length" class="area-empty">Esta Área no tiene puestos de monitoreo asignados.</p>

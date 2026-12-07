@@ -886,7 +886,7 @@ export async function finalizeTechnicianService(
       or (not sa.sin_acceso
         and not exists(select 1 from public.evaluaciones_mip_area e where e.servicio_area_id=sa.id and e.evaluacion is null)
         and not exists(select 1 from public.servicio_dispositivos sd left join public.revisiones_dispositivos r
-          on r.servicio_dispositivo_id=sd.id where sd.servicio_area_id=sa.id and (r.id is null
+          on r.servicio_dispositivo_id=sd.id where sd.servicio_area_id=sa.id and not sd.creado_durante_servicio and (r.id is null
             or (r.estado_observado<>sd.estado_anterior_snapshot and r.estado_observado in ('DANADO','FUERA_DE_USO') and r.foto_storage_path is null))))
     )`, [serviceId])).rows[0]?.count ?? 0
   if (incomplete) throw new ApiError(422, 'Completa todas las Áreas y dispositivos antes de finalizar.', 'SERVICE_INCOMPLETE')

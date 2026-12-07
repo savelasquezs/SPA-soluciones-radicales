@@ -64,7 +64,7 @@ describe('Detalle compacto de puestos en la visita',()=>{
     {id:'1',nombre:'Cocina',sinAcceso:false,motivo:null,fotos:[],criterios:[],hallazgos:[],puntos:[
       point('01',[{plagaNombreSnapshot:'Cucarachas',cantidad:2},{plagaNombreSnapshot:'Ratones',cantidad:1}]),
       point('02',[]),point('03',[],{estado:'DANADO',observaciones:'Cambiar',foto:'e:1'}),
-      point('04',[],{estado:null}),
+      point('04',[],{estado:null}),point('06',[],{estado:null,instalado:true}),
     ]},
     {id:'2',nombre:'Cerrada',sinAcceso:true,motivo:null,fotos:[],criterios:[],hallazgos:[],puntos:[
       point('05',[{plagaNombreSnapshot:'Cucarachas',cantidad:100}]),
@@ -72,9 +72,9 @@ describe('Detalle compacto de puestos en la visita',()=>{
   ]
   it('muestra solo puestos con capturas, cuenta los ceros reales y conserva observaciones/fotos',()=>{
     const summary=buildCapturePointSummary(areas)
-    expect(summary).toMatchObject({total:3,reviewed:3,captured:1,withoutCaptures:2,withoutReview:1})
+    expect(summary).toMatchObject({total:3,reviewed:3,captured:1,installed:1,withoutCaptures:2,withoutReview:1})
     expect(summary.rows.map(row=>[row.numero,row.area])).toEqual([['01','Cocina']])
-    expect(summary.attention.map(row=>row.numero)).toEqual(['03'])
+    expect(summary.attention.map(row=>row.numero)).toEqual(['03','06'])
     expect(summary.attention[0]).toMatchObject({estado:'DANADO',observaciones:'Cambiar',foto:'e:1'})
   })
 })

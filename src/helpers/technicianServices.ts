@@ -1,5 +1,5 @@
 import type { RouteLocationRaw } from 'vue-router'
-import type { DeviceState, TechnicianArea, TechnicianMutation, TechnicianPackageCache, TechnicianServiceSummary } from '../types/technicianServices'
+import type { DeviceState, TechnicianArea, TechnicianDevice, TechnicianMutation, TechnicianPackageCache, TechnicianServiceSummary } from '../types/technicianServices'
 import { compareServiceHistory } from './adminServices'
 
 export const closureNoteLimit = 20
@@ -85,12 +85,16 @@ export function technicianFindingPending(finding: TechnicianArea['hallazgos'][nu
 }
 
 export type TechnicianAreaIssue = { tab: 'criteria' | 'points'; id: string; message: string }
+export function technicianDeviceReviewPending(device: TechnicianDevice): boolean {
+  return !device.creadoDuranteServicio && !device.revisado
+}
+
 export function technicianAreaIssues(area: TechnicianArea, serviceId: string): TechnicianAreaIssue[] {
   if (area.sinAcceso) return []
   return [
     ...area.criterios.filter(criterion => !criterion.evaluacion)
       .map(criterion => ({ tab: 'criteria' as const, id: criterion.id, message: 'Debes evaluar este criterio para continuar.' })),
-    ...area.dispositivos.filter(device => !device.revisado)
+    ...area.dispositivos.filter(technicianDeviceReviewPending)
       .map(device => ({ tab: 'points' as const, id: device.id, message: 'Revisa este puesto antes de continuar.' })),
     ...area.hallazgos.filter(finding => technicianFindingPending(finding, serviceId))
       .map(finding => ({ tab: 'criteria' as const, id: finding.id, message: 'Indica si este hallazgo sigue igual, está en proceso o se cerró.' })),
@@ -101,7 +105,7 @@ export function technicianAreaResolved(area: TechnicianArea, serviceId?: string)
   if (area.sinAcceso) return Boolean(area.sinAccesoDescripcion?.trim() && (area.sinAccesoFotoStoragePath || area.sinAccesoFotoLocalId))
   return area.criterios.length > 0
     && area.criterios.every(criterion => criterion.evaluacion)
-    && area.dispositivos.every(device => device.revisado)
+    && !area.dispositivos.some(technicianDeviceReviewPending)
     && (!serviceId || area.hallazgos.every(finding => !technicianFindingPending(finding, serviceId)))
 }
 

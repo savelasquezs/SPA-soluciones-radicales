@@ -2,7 +2,7 @@ import type { PoolClient } from 'pg'
 import { ApiError } from '../auth'
 
 export interface ServiceCriterion { id?:string; criterioId?:string; nombre: string; evaluacion: 'C'|'CP'|'NC'|'NA'|null; observacion: string|null; fotos: string[] }
-export interface ServicePoint { numero: string; ubicacion: string; tipo: string; estado: string|null; capturas: Array<{plagaNombreSnapshot:string; cantidad:number}>; observaciones:string|null; foto:string|null }
+export interface ServicePoint { numero: string; ubicacion: string; tipo: string; estado: string|null; instalado: boolean; capturas: Array<{plagaNombreSnapshot:string; cantidad:number}>; observaciones:string|null; foto:string|null }
 export interface ServiceFindingFollowup { solicitud:string;fecha:string;resultado:'SIN_CAMBIOS'|'EN_PROCESO'|'CERRADO';observacion:string|null;fotos:string[] }
 export interface ServiceFinding { criterioId?:string|null; criterioNombre?:string|null; evaluacionAperturaId?:string|null; descripcion:string; recomendacion:string; estado:'ABIERTO'|'EN_PROCESO'|'CERRADO'; responsable:string; fotos:string[]; fechaApertura:string; solicitudApertura:string; anterior:boolean; visitasDesdeApertura:number; seguimientos:ServiceFindingFollowup[] }
 export interface ServiceArea { id:string; nombre:string; sinAcceso:boolean; motivo:string|null; fotos:string[]; criterios:ServiceCriterion[]; puntos:ServicePoint[]; hallazgos:ServiceFinding[] }
@@ -69,15 +69,16 @@ export async function loadServiceResultsData(client:PoolClient,serviceId:string)
     from public.evaluaciones_mip_area where servicio_id=$1
     order by servicio_area_id,lower(criterio_nombre_snapshot),id`,[serviceId])).rows
   for(const c of criteria)byId.get(c.areaId)?.criterios.push({id:c.id,criterioId:c.criterioId,nombre:c.nombre,evaluacion:c.evaluacion,observacion:c.observacion,fotos:arr(c.fotos)})
-  const points=(await client.query<{areaId:string;numero:string;ubicacion:string;tipo:string;estado:string|null;capturas:ServicePoint['capturas']|null;observaciones:string|null;foto:string|null}>(`
+  const points=(await client.query<{areaId:string;numero:string;ubicacion:string;tipo:string;estado:string|null;instalado:boolean;capturas:ServicePoint['capturas']|null;observaciones:string|null;foto:string|null}>(`
     select sd.servicio_area_id as "areaId",sd.numero_snapshot as numero,sd.ubicacion_snapshot as ubicacion,
       sd.tipo_dispositivo_nombre_snapshot as tipo,r.estado_observado as estado,
+      (sd.creado_durante_servicio and r.id is null) as instalado,
       coalesce(r.capturas_json,'[]'::jsonb) as capturas,r.observaciones,r.foto_storage_path as foto
     from public.servicio_dispositivos sd left join public.revisiones_dispositivos r on r.servicio_dispositivo_id=sd.id
     where sd.servicio_id=$1 order by sd.servicio_area_id,
       substring(upper(btrim(sd.numero_snapshot)) from '^(?:D-)?([0-9]+)$')::numeric nulls last,
       lower(sd.numero_snapshot),sd.id`,[serviceId])).rows
-  for(const p of points)byId.get(p.areaId)?.puntos.push({numero:p.numero,ubicacion:p.ubicacion,tipo:p.tipo,estado:p.estado,
+  for(const p of points)byId.get(p.areaId)?.puntos.push({numero:p.numero,ubicacion:p.ubicacion,tipo:p.tipo,estado:p.estado,instalado:p.instalado,
     capturas:(Array.isArray(p.capturas)?p.capturas:[]).map(c=>({plagaNombreSnapshot:String(c.plagaNombreSnapshot||'Plaga'),cantidad:Number(c.cantidad)||0})),
     observaciones:p.observaciones,foto:p.foto})
   // A report describes the findings that were active (or closed) during THIS visit,

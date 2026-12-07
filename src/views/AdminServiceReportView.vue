@@ -358,6 +358,7 @@ watch(() => [serviceId.value, publicToken.value], () => { void loadReport() }, {
               <p class="report-document__section-intro">
                 {{ captureSummary.total }} individuo(s) registrados · {{ captureSummary.reviewed }} puesto(s) revisado(s) ·
                 {{ captureSummary.captured }} con capturas · {{ captureSummary.withoutCaptures }} sin capturas.
+                <span v-if="captureSummary.installed"> {{ captureSummary.installed }} puesto(s) instalado(s) en esta visita.</span>
                 <span v-if="captureSummary.withoutReview"> {{ captureSummary.withoutReview }} puesto(s) sin revisión registrada.</span>
               </p>
               <table v-if="captureSummary.rows.length" class="report-document__table report-captures-table" data-testid="mip-captures-detail">
@@ -376,9 +377,9 @@ watch(() => [serviceId.value, publicToken.value], () => { void loadReport() }, {
               </table>
               <p v-else class="report-document__empty">No se registraron individuos capturados en los puestos revisados.</p>
               <div v-if="captureSummary.attention.length" class="report-captures-notes">
-                <h3>Observaciones, estados especiales y evidencias</h3>
+                <h3>{{ captureSummary.installed ? 'Instalaciones, observaciones y evidencias' : 'Observaciones, estados especiales y evidencias' }}</h3>
                 <div v-for="(point,index) in captureSummary.attention" :key="point.area + ':' + point.numero + ':' + index" class="report-point">
-                  <div class="report-point__head"><strong>Puesto {{ point.numero }} · {{ point.area }}</strong><span>Estado: {{ point.estado || 'Sin revisión' }}</span></div>
+                  <div class="report-point__head"><strong>Puesto {{ point.numero }} · {{ point.area }}</strong><span>{{ point.instalado ? 'Instalado' : 'Estado: ' + (point.estado || 'Sin revisión') }}</span></div>
                   <p class="report-point__notes">{{ point.tipo }} · {{ point.ubicacion || 'Sin ubicación indicada' }}<span v-if="point.observaciones"> · {{ point.observaciones }}</span></p>
                   <div v-if="point.foto" class="report-photo-row report-photo-row--wide">
                     <ReportEvidence :path="point.foto" :caption="'Revisión · Puesto ' + point.numero" :state="photoState(point.foto)" :url="urls[point.foto]" @open="openImage" @failed="imageError" />
