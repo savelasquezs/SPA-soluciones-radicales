@@ -976,7 +976,34 @@
       "artifactId": 16066883980,
       "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47838686543/artifacts/16066883980",
       "artifactSha256": "bea9529bc71aaf82a2f1d5cb9f97fa005758c2a59cbd3d970c4bc79f0a8eea91",
-      "editorialReview": "pending"
+      "editorialReview": "verified",
+      "privateBackup": {
+        "bucket": "sr-documentation-candidates",
+        "archiveKey": "candidates/certificados-gestion-v1/artifact.zip",
+        "archiveSha256": "bea9529bc71aaf82a2f1d5cb9f97fa005758c2a59cbd3d970c4bc79f0a8eea91",
+        "archiveVerified": true,
+        "additionalVerified": [
+          "subtitles.srt",
+          "narration.json",
+          "validation.json",
+          "editorial-repair.json",
+          "timeline-final.json",
+          "final.mp4"
+        ]
+      },
+      "publicMedia": {
+        "bucket": "sr-documentation-media",
+        "verified": true,
+        "key": "manual/certificados-gestion/v1/certificados-gestion-v1.mp4",
+        "url": "https://pub-2559f81105d04a23a042fba8f4f13697.r2.dev/manual/certificados-gestion/v1/certificados-gestion-v1.mp4"
+      },
+      "mintlify": {
+        "path": "configuracion/certificados",
+        "status": "merged_pending_deploy",
+        "pullRequest": "https://github.com/savelasquezs/docs/pull/36",
+        "commit": "5a9e2f38302b58b108f2aac6e27fb2383313fbaf"
+      },
+      "editorialNotes": "Chromium headless dejó vacío el visor PDF. Se añadió al área del visor el render del PDF sintético exacto de e2e/fixtures/certificates.ts. Se conservaron audio y marcas del original."
     },
     {
       "order": 19,
