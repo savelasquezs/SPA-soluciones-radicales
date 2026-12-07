@@ -126,8 +126,9 @@
       },
       "mintlify": {
         "path": "administracion/usuarios",
-        "status": "pull_request",
-        "pullRequest": "https://github.com/savelasquezs/docs/pull/18"
+        "status": "merged_pending_deploy",
+        "pullRequest": "https://github.com/savelasquezs/docs/pull/18",
+        "commit": "da1246dc86ceb8497f087f38c30ca08d74ce8b7b"
       }
     },
     {
@@ -161,14 +162,34 @@
       "durationSeconds": 111.68,
       "validatedAt": "2026-12-07T11:15:54Z",
       "expiresAt": "2027-01-06T11:15:54Z",
-      "editorialReview": "pending",
+      "editorialReview": "verified",
       "resolution": "1920x1080",
       "codecs": "H.264 + AAC",
       "privateBackup": {
         "bucket": "sr-documentation-candidates",
         "archiveKey": "candidates/mip-metodos-aplicacion-v1/artifact.zip",
         "archiveSha256": "a341c1f6279dcf13905dcdfc6393e9f7558abcb6fa2c8e964806cb9d6f6559db",
-        "archiveVerified": true
+        "archiveVerified": true,
+        "additionalVerified": [
+          "subtitles.srt",
+          "narration.json",
+          "validation.json",
+          "editorial-repair.json",
+          "timeline-final.json",
+          "final.mp4"
+        ]
+      },
+      "editorialNotes": "Se completaron los subtítulos en tres cierres de diálogo usando los fotogramas originales de la misma frase.",
+      "publicMedia": {
+        "verified": true,
+        "key": "manual/mip-metodos-aplicacion/v1/mip-metodos-aplicacion-v1.mp4",
+        "url": "https://pub-2559f81105d04a23a042fba8f4f13697.r2.dev/manual/mip-metodos-aplicacion/v1/mip-metodos-aplicacion-v1.mp4"
+      },
+      "mintlify": {
+        "path": "configuracion/catalogos-mip/metodos-aplicacion",
+        "status": "merged_pending_deploy",
+        "pullRequest": "https://github.com/savelasquezs/docs/pull/19",
+        "commit": "9d0bd661a8a9f8d5e25370ffb87339c0f379df2c"
       }
     },
     {
@@ -204,14 +225,29 @@
       "durationSeconds": 175.77,
       "validatedAt": "2026-12-07T12:25:51Z",
       "expiresAt": "2027-01-06T12:25:51Z",
-      "editorialReview": "pending",
+      "editorialReview": "verified",
       "resolution": "1920x1080",
       "codecs": "H.264 + AAC",
       "privateBackup": {
         "bucket": "sr-documentation-candidates",
         "archiveKey": "candidates/areas-plantillas-v1/artifact.zip",
         "archiveSha256": "77b68e685566f12a01fb97e0df7457ee1d04ab44f3fffa5a081a85249bd533b1",
-        "archiveVerified": true
+        "archiveVerified": true,
+        "additionalVerified": [
+          "subtitles.srt",
+          "narration.json",
+          "validation.json",
+          "editorial-repair.json",
+          "timeline-final.json",
+          "final.mp4"
+        ]
+      },
+      "editorialNotes": "Se recortó la pausa sin narración 54.600–68.000 y se restauró el subtítulo al confirmar desactivación. La marca se actualizó en el timeline final.",
+      "publicDurationSeconds": 162.366667,
+      "publicMedia": {
+        "verified": true,
+        "key": "manual/areas-plantillas/v1/areas-plantillas-v1.mp4",
+        "url": "https://pub-2559f81105d04a23a042fba8f4f13697.r2.dev/manual/areas-plantillas/v1/areas-plantillas-v1.mp4"
       }
     },
     {
@@ -238,7 +274,7 @@
       "artifactSha256": "e4aad31063012075c44ec492c3643ff84fc971313dfc564f1b6a537acc722807",
       "expiresAt": "2027-01-06T13:07:35Z",
       "durationSeconds": 103,
-      "editorialReview": "pending",
+      "editorialReview": "verified",
       "resolution": "1920x1080",
       "codecs": "H.264 + AAC",
       "note": "GitHub Actions superó la grabación y la validación. ZIP verificado por SHA-256 y MP4 confirmado localmente con FFprobe. Incluye timeline y audios.",
@@ -246,8 +282,17 @@
         "bucket": "sr-documentation-candidates",
         "archiveKey": "candidates/clientes-gestion-vehiculos-v1/artifact.zip",
         "archiveSha256": "e4aad31063012075c44ec492c3643ff84fc971313dfc564f1b6a537acc722807",
-        "archiveVerified": true
-      }
+        "archiveVerified": true,
+        "additionalVerified": [
+          "subtitles.srt",
+          "narration.json",
+          "validation.json",
+          "editorial-repair.json",
+          "timeline-final.json",
+          "final.mp4"
+        ]
+      },
+      "editorialNotes": "Se restauró el subtítulo de Crear vehículo al cerrarse el formulario. El certificado es sintético, mostrado en la interfaz de la aplicación."
     },
     {
       "order": 6,
@@ -278,7 +323,13 @@
       "editorialReview": "pending",
       "resolution": "1920x1080",
       "codecs": "H.264 + AAC",
-      "note": "GitHub Actions superó la validación. ZIP cotejado por SHA-256. Incluye timeline y audios."
+      "note": "GitHub Actions superó la validación. ZIP cotejado por SHA-256. Incluye timeline y audios.",
+      "privateBackup": {
+        "bucket": "sr-documentation-candidates",
+        "archiveKey": "candidates/integraciones-google-v1/artifact.zip",
+        "archiveSha256": "c2cb5c7932f240fa4d5c1ad2ba0f7d7e920b415c4b9966258c65feeb4b889c82",
+        "archiveVerified": true
+      }
     },
     {
       "order": 7,
