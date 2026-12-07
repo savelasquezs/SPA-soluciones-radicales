@@ -1,0 +1,14 @@
+{
+  "title":"Gestión de sedes",
+  "subtitle":"Actualización de datos e historial de visitas",
+  "segments":[
+    {"id":"intro","text":"Aprende a actualizar una sede existente y a consultar sus visitas desde la ficha del negocio."},
+    {"id":"summary","text":"Desde Clientes, abre el negocio y la sede que vas a revisar. El resumen muestra contacto, operación y plano."},
+    {"id":"edit","text":"Selecciona Editar Sede en la cabecera para actualizar los datos. Revisa qué datos de contacto conserva el negocio."},
+    {"id":"operation","text":"En Configuración operativa, ajusta la periodicidad y la duración según lo acordado para esa sede."},
+    {"id":"save","text":"Guarda los cambios y verifica los nuevos valores en el resumen."},
+    {"id":"history","text":"Abre Historial de servicios para revisar las visitas de esta sede. Filtra por estado para localizar un servicio finalizado."},
+    {"id":"related","text":"Desde la misma ficha puedes acceder a las áreas, los puestos, los hallazgos y los vehículos cuando estén habilitados."},
+    {"id":"outro","text":"Ya puedes mantener al día una sede y consultar el historial de visitas sin perder su contexto."}
+  ]
+}
