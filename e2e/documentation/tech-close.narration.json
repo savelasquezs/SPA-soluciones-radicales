@@ -1,0 +1,46 @@
+{
+  "title": "Finalización del servicio",
+  "subtitle": "Pendientes, vehículos, firmas y envío",
+  "segments": [
+    {
+      "id": "intro",
+      "text": "Aprende a revisar los pendientes de la visita, confirmar los vehículos atendidos y completar el cierre con ambas firmas."
+    },
+    {
+      "id": "pending",
+      "text": "En Cierre, revisa las áreas y los vehículos pendientes. Debes completar lo que indica la lista antes de finalizar."
+    },
+    {
+      "id": "vehicles",
+      "text": "Si la sede administra vehículos, selecciona las placas que atendiste. Confirma la selección, incluso si no atendiste ninguno."
+    },
+    {
+      "id": "notes",
+      "text": "Puedes agregar una nota en Observaciones y recomendaciones. Al sincronizar el cierre, la nota se guarda junto con las firmas."
+    },
+    {
+      "id": "tech-sign",
+      "text": "En Firmas, selecciona Firmar para el Técnico. Dibuja tu firma y pulsa Aceptar."
+    },
+    {
+      "id": "client-sign",
+      "text": "Solicita la firma del responsable del cliente y verifica su nombre. El cierre requiere ambas firmas."
+    },
+    {
+      "id": "offline",
+      "text": "Selecciona Finalizar servicio. Si no hay conexión, el cierre y las firmas quedan guardados en este celular."
+    },
+    {
+      "id": "synced",
+      "text": "Cuando se restablezca la conexión verifica que el trabajo figure como completado antes de darlo por finalizado."
+    },
+    {
+      "id": "send",
+      "text": "Desde un Principal de Negocio puedes abrir Enviar informe, revisar los destinatarios y confirmar el envío si corresponde."
+    },
+    {
+      "id": "outro",
+      "text": "Ya puedes cerrar una visita completa y saber si queda una sincronización pendiente."
+    }
+  ]
+}

@@ -52,5 +52,14 @@
     "output": "clientes-gestion-sedes-v1.mp4",
     "artifact": "documentation-video-clientes-gestion-sedes-v1",
     "metadataTitle": "Gestión de sedes · Manual de usuario"
+  },
+  "tecnico-finalizacion-v1": {
+    "id": "tecnico-finalizacion-v1",
+    "narration": "e2e/documentation/tech-close.narration.json",
+    "spec": "e2e/documentation/tech-close.docs.spec.ts",
+    "storyboard": "e2e/documentation/tech-close.storyboard.md",
+    "output": "tecnico-finalizacion-v1.mp4",
+    "artifact": "documentation-video-tecnico-finalizacion-v1",
+    "metadataTitle": "Finalización del servicio · Manual de usuario"
   }
 }
