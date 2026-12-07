@@ -131,7 +131,7 @@ test('video: primeros pasos', async ({ page }) => {
   })
   const menu = page.locator('.account-control--topbar')
   const account = menu.locator('summary')
-  const appearance = page.getByLabel('Apariencia', { exact: true })
+  const appearance = page.locator('.theme-select select')
   await narrate('account-menu', async clock => {
     await clock.until(.35); await demoClick(account)
     await expect(menu.getByRole('link', { name: 'Mi perfil' })).toBeVisible()
@@ -140,6 +140,8 @@ test('video: primeros pasos', async ({ page }) => {
   // appearance buttons are intentionally hidden above 1024px.
   await page.keyboard.press('Escape')
   await expect(menu.getByRole('link', { name: 'Mi perfil' })).toBeHidden()
+  await expect(appearance).toBeVisible()
+  await expect(appearance.locator('option')).toHaveCount(3)
   await narrate('appearance', async clock => {
     await clock.until(.24); await pointAt(appearance, 850)
     await clock.until(.68); await appearance.selectOption('light')
