@@ -656,7 +656,30 @@
       "artifactId": 16064519622,
       "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47833844081/artifacts/16064519622",
       "artifactSha256": "2f3f350a585ff2085ce17fa114af9a14ec008fc9a5d481df88c897a575a80bbc",
-      "editorialReview": "pending"
+      "editorialReview": "verified",
+      "privateBackup": {
+        "bucket": "sr-documentation-candidates",
+        "archiveKey": "candidates/tecnico-evaluacion-mip-v1/artifact.zip",
+        "archiveSha256": "2f3f350a585ff2085ce17fa114af9a14ec008fc9a5d481df88c897a575a80bbc",
+        "archiveVerified": true,
+        "additionalVerified": [
+          "subtitles.srt",
+          "narration.json",
+          "validation.json"
+        ]
+      },
+      "publicMedia": {
+        "bucket": "sr-documentation-media",
+        "verified": true,
+        "key": "manual/tecnico-evaluacion-mip/v1/tecnico-evaluacion-mip-v1.mp4",
+        "url": "https://pub-2559f81105d04a23a042fba8f4f13697.r2.dev/manual/tecnico-evaluacion-mip/v1/tecnico-evaluacion-mip-v1.mp4"
+      },
+      "mintlify": {
+        "path": "operacion/recorrido-mip",
+        "status": "merged_pending_deploy",
+        "pullRequest": "https://github.com/savelasquezs/docs/pull/29",
+        "commit": "b47739c79a977cef55490f25b79cdf492ebeaed4"
+      }
     },
     {
       "order": 13,
