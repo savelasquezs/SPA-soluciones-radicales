@@ -39,7 +39,7 @@
       "id": "administracion-usuarios-v1",
       "title": "Gestión de usuarios",
       "scope": "Alta, edición, roles, permisos, credencial técnica, desactivación",
-      "status": "recording",
+      "status": "candidate_validated",
       "branch": "video/administracion-usuarios-v1",
       "commit": "9c2fa7a23f69b56b3275276281f5ba730625df39",
       "runId": 47805258403,
@@ -58,7 +58,7 @@
         ],
         "limitations": "Certificado técnico implementado; tasks.md mantiene validación real R2 pendiente. Candidato usa datos sintéticos y API interceptada; no acredita integración real ni producción."
       },
-      "note": "Cuarto intento en curso, con la compresión simulada igual que el tutorial de productos. Alta y edición mediante UI real y API de demostración.",
+      "note": "Cuarto intento exitoso. Playwright 1 passed; render y validación H.264/AAC exitosos; carga de 51 archivos (MP4, timeline y audios) confirmada por logs. Pendiente revisión audiovisual/editorial; certificado con R2 simulado, sin publicación.",
       "previousRuns": [
         {
           "runId": 47802969779,
@@ -75,7 +75,15 @@
           "result": "failed",
           "reason": "El video bruto muestra recarga durante compresión del PDF; alta no persistió. Se aisló el Worker de compresión en el fixture documental."
         }
-      ]
+      ],
+      "artifactId": 16053632847,
+      "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47805258403/artifacts/16053632847",
+      "durationSeconds": 140.44,
+      "validatedAt": "2026-12-07T11:03:06Z",
+      "expiresAt": "2027-01-06T11:03:06Z",
+      "editorialReview": "pending",
+      "resolution": "1920x1080",
+      "codecs": "H.264 + AAC"
     },
     {
       "order": 3,
