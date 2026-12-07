@@ -584,7 +584,20 @@
       "id": "tecnico-inicio-servicio-v1",
       "title": "Inicio del servicio",
       "scope": "Agenda personal, datos del cliente, preparación, inicio y offline",
-      "status": "pending"
+      "status": "recording",
+      "branch": "video/tecnico-inicio-servicio-v1",
+      "commit": "3d82432c84ee7e21ae20d1b473b97de3c4a18cc4",
+      "runId": 47833134343,
+      "runUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47833134343",
+      "audit": {
+        "base": "8c37391",
+        "evidence": [
+          "docs/product/technician-navigation.md",
+          "docs/product/service-execution.md",
+          "e2e/technician-services.spec.ts",
+          "Playwright verificó Agenda, copia local e inicio en línea sobre la navegación de #127"
+        ]
+      }
     },
     {
       "order": 12,
