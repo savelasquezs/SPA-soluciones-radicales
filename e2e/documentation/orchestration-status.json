@@ -1165,7 +1165,22 @@
         "pullRequest": "https://github.com/savelasquezs/docs/pull/39",
         "commit": "e5b133184c2bb2c48ce94d210e6ae3537afb7874"
       },
-      "editorialNotes": "Se recortaron 2,9 s en silencio durante la carga inicial del navegador. Se conservaron los WAV y el ZIP original y se validaron las marcas del corte final."
+      "editorialNotes": "Se recortaron 2,9 s en silencio durante la carga inicial del navegador. Se conservaron los WAV y el ZIP original y se validaron las marcas del corte final.",
+      "publicDurationSeconds": 52.754
     }
-  ]
+  ],
+  "mintlifyDeployment": {
+    "project": "soluciones-radicales",
+    "repository": "savelasquezs/docs",
+    "branch": "main",
+    "sourceCommit": "e5b133184c2bb2c48ce94d210e6ae3537afb7874",
+    "status": "blocked_mintlify_access",
+    "checkedAt": "2026-12-07T14:37:22.935Z",
+    "latestGitHubDeployment": "b53b2756dfce2b540aa55bd2b28cb90fd1c64143",
+    "observations": [
+      "El conector devolvió un error interno al consultar el despliegue del proyecto.",
+      "Pagos y cartera y Caja de técnicos devolvieron 404. Gestión de sedes abrió la versión anterior, sin el video de actualización."
+    ],
+    "resume": "Restablecer el acceso al proyecto Mintlify, revisar la conexión de GitHub y ejecutar Manual update desde Publishes. Verificar que las rutas sirvan los MP4 finales antes de marcar los capítulos como live."
+  }
 }
