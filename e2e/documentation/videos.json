@@ -52,5 +52,14 @@
     "output": "clientes-gestion-sedes-v1.mp4",
     "artifact": "documentation-video-clientes-gestion-sedes-v1",
     "metadataTitle": "Gestión de sedes · Manual de usuario"
+  },
+  "tecnico-inicio-servicio-v1": {
+    "id": "tecnico-inicio-servicio-v1",
+    "narration": "e2e/documentation/technician-start.narration.json",
+    "spec": "e2e/documentation/technician-start.docs.spec.ts",
+    "storyboard": "e2e/documentation/technician-start.storyboard.md",
+    "output": "tecnico-inicio-servicio-v1.mp4",
+    "artifact": "documentation-video-tecnico-inicio-servicio-v1",
+    "metadataTitle": "Inicio del servicio · Manual de usuario"
   }
 }

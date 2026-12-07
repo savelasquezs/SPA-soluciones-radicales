@@ -1,0 +1,14 @@
+{
+  "title":"Inicio del servicio",
+  "subtitle":"Agenda, preparación e inicio en el celular",
+  "segments":[
+    {"id":"intro","text":"Aprende a localizar una visita asignada, preparar sus datos y comenzar el trabajo de campo."},
+    {"id":"agenda","text":"Como Técnico, entra a Agenda para consultar tus visitas asignadas. La programación es de solo lectura."},
+    {"id":"pending","text":"En Mis servicios, abre Pendientes. La marca Preparado en este celular indica que ya está guardada la copia local."},
+    {"id":"contact","text":"Abre el servicio y revisa la dirección y el contacto de la sede antes de llegar."},
+    {"id":"products","text":"En Productos previstos consulta el lote, el vencimiento y la información del producto para la visita."},
+    {"id":"offline","text":"Sin conexión puedes consultar la copia preparada. Para iniciar el servicio necesitas conectarte."},
+    {"id":"start","text":"Cuando tengas conexión, selecciona Iniciar servicio. El sistema registra la hora de inicio y abre el recorrido."},
+    {"id":"outro","text":"Ya puedes comenzar una visita con los datos necesarios y continuar el trabajo cuando la conexión sea intermitente."}
+  ]
+}
