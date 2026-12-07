@@ -350,11 +350,9 @@ export async function createTechnicianDevice(
     throw new ApiError(409, 'Los dispositivos solo se crean durante un servicio Principal En proceso.', 'SERVICE_NOT_IN_PROGRESS')
   }
   await assertExecutionLock(client, userId, serviceId, phoneId, lockToken)
-  const numero = input.numero.trim()
   const ubicacion = input.ubicacion.trim()
   const tipoCodigo = input.tipoCodigo.trim()
-  if (!numero || numero.length > 100) throw new ApiError(422, 'El número del dispositivo es obligatorio y no puede superar 100 caracteres.', 'VALIDATION')
-  if (!ubicacion || ubicacion.length > 500) throw new ApiError(422, 'La ubicación es obligatoria y no puede superar 500 caracteres.', 'VALIDATION')
+  if (ubicacion.length > 500) throw new ApiError(422, 'La ubicación no puede superar 500 caracteres.', 'VALIDATION')
   if (!tipoCodigo || tipoCodigo.length > 160) throw new ApiError(422, 'Selecciona un tipo de dispositivo válido.', 'VALIDATION')
   const context = (await client.query<{
     source_area_id: string
@@ -371,8 +369,14 @@ export async function createTechnicianDevice(
     where sa.id=$2 and sa.servicio_id=$1 for update of sa`, [serviceId, areaId, tipoCodigo])).rows[0]
   if (!context) throw new ApiError(422, 'El Área o el tipo de dispositivo no pertenece al paquete congelado del servicio.', 'DEVICE_TYPE_INVALID')
   if (context.area_without_access) throw new ApiError(409, 'Habilita el acceso al Área antes de agregar un dispositivo.', 'AREA_WITHOUT_ACCESS')
-  await client.query('select pg_advisory_xact_lock(hashtextextended($1,0))', [`technician-device-number:${context.site_id}:${numero.toLocaleLowerCase('es')}`])
-  if ((await client.query('select 1 from public.dispositivos where sede_id=$1 and lower(btrim(numero))=lower(btrim($2)) limit 1',
+  await client.query('select pg_advisory_xact_lock(hashtextextended($1,0))', [`technician-device-number:${context.site_id}`])
+  let numero = input.numero
+  if (numero === undefined) {
+    const next = await client.query<{ consecutive: string }>(`select
+      (coalesce(max(substring(upper(btrim(numero)) from '^(?:D-)?([0-9]+)$')::numeric), 0) + 1)::text as consecutive
+      from public.dispositivos where sede_id=$1`, [context.site_id])
+    numero = next.rows[0]!.consecutive
+  } else if ((await client.query('select 1 from public.dispositivos where sede_id=$1 and lower(btrim(numero))=lower(btrim($2)) limit 1',
     [context.site_id, numero])).rowCount) {
     throw new ApiError(409, 'Ya existe un dispositivo con ese número en la Sede.', 'DEVICE_NUMBER_CONFLICT')
   }

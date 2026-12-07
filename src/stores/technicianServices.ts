@@ -374,7 +374,7 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
       const current = area.dispositivos.find(item => item.id === device.id)
       const dispositivos = current
         ? area.dispositivos.map(item => item.id === device.id ? device : item)
-        : [...area.dispositivos, device].sort((left, right) => left.numero.localeCompare(right.numero, 'es', { sensitivity: 'base', numeric: true }))
+        : [...area.dispositivos, device]
       return { ...area, dispositivos }
     })
     if (!found) throw new Error('El Área no pertenece al servicio preparado.')
@@ -683,11 +683,19 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
                   sinAccesoEvidenciasStoragePaths: latest.withoutAccess ? latest.retainedEvidenceStoragePaths ?? [] : [] }
               : result.area, latest?.evidences?.map(evidence => evidence.mediaId) ?? [])
           } else if (sending.kind === 'DEVICE_CREATE') {
-            const result = await createTechnicianDevice(serviceId, sending.areaId, sending.requestId, sending.deviceId, sending.lockToken,
-              sending.permanentDeviceId, sending.serviceDeviceId,
-              { numero: sending.numero, tipoCodigo: sending.tipoCodigo, ubicacion: sending.ubicacion })
+            const { areaId, serviceDeviceId } = sending
+            const result = await createTechnicianDevice(serviceId, areaId, sending.requestId, sending.deviceId, sending.lockToken,
+              sending.permanentDeviceId, serviceDeviceId, {
+                ...(sending.numero === undefined ? {} : { numero: sending.numero }),
+                tipoCodigo: sending.tipoCodigo, ubicacion: sending.ubicacion,
+              })
+            const local = caches.value[serviceId]?.package.areas.find(area => area.id === areaId)
+              ?.dispositivos.find(device => device.id === serviceDeviceId)
+            await persistDeviceCreation(serviceId, areaId, {
+              ...result.device, creacionPendiente: false,
+              ...(local?.revision ? { revision: local.revision, revisado: local.revisado } : {}),
+            })
             await deleteTechnicianMutation(sending)
-            await persistDeviceCreation(serviceId, sending.areaId, { ...result.device, creacionPendiente: false })
           } else if (sending.kind === 'FINDING_CREATE') {
             const findingOperation = await uploadFindingMutationEvidences(sending, 'OPENING')
             sending = findingOperation
@@ -1272,14 +1280,10 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
     const area = cache.package.areas.find(item => item.id === areaId)
     if (!area) throw new Error('El Área no pertenece al servicio preparado.')
     if (area.sinAcceso) throw new Error('Habilita el acceso al Área antes de agregar un puesto de monitoreo.')
-    const normalized = { numero: input.numero.trim(), tipoCodigo: input.tipoCodigo.trim(), ubicacion: input.ubicacion.trim() }
-    if (!normalized.numero || normalized.numero.length > 100) throw new Error('El número es obligatorio y no puede superar 100 caracteres.')
-    if (!normalized.ubicacion || normalized.ubicacion.length > 500) throw new Error('La ubicación es obligatoria y no puede superar 500 caracteres.')
+    const normalized = { tipoCodigo: input.tipoCodigo.trim(), ubicacion: input.ubicacion.trim() }
+    if (normalized.ubicacion.length > 500) throw new Error('La ubicación no puede superar 500 caracteres.')
     const type = (cache.package.deviceTypes ?? []).find(item => item.codigo === normalized.tipoCodigo)
     if (!type) throw new Error('Selecciona un tipo disponible en el paquete del servicio.')
-    if (cache.package.areas.some(item => item.dispositivos.some(device => device.numero.localeCompare(normalized.numero, 'es', { sensitivity: 'base' }) === 0))) {
-      throw new Error('Ya existe un puesto de monitoreo con ese número en la Sede.')
-    }
     const now = new Date().toISOString()
     const operation: TechnicianDeviceCreationMutation = {
       schemaVersion: 1,
@@ -1303,7 +1307,7 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
     await persistDeviceCreation(serviceId, areaId, {
       id: operation.serviceDeviceId,
       dispositivoId: operation.permanentDeviceId,
-      numero: operation.numero,
+      numero: '',
       ubicacion: operation.ubicacion,
       tipoCodigo: type.codigo,
       tipoNombre: type.nombre,
@@ -1342,29 +1346,23 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
     const conflicted = pending.find((item): item is TechnicianDeviceCreationMutation => item.kind === 'DEVICE_CREATE'
       && item.serviceDeviceId === serviceDeviceId && item.status === 'CONFLICT')
     if (!cache?.lock || !conflicted) throw new Error('No es posible corregir la creación del puesto de monitoreo.')
-    const normalized = { numero: input.numero.trim(), tipoCodigo: input.tipoCodigo.trim(), ubicacion: input.ubicacion.trim() }
-    if (!normalized.numero || normalized.numero.length > 100 || !normalized.ubicacion || normalized.ubicacion.length > 500) {
-      throw new Error('Completa el número y la ubicación del puesto de monitoreo.')
-    }
+    const normalized = { tipoCodigo: input.tipoCodigo.trim(), ubicacion: input.ubicacion.trim() }
+    if (normalized.ubicacion.length > 500) throw new Error('La ubicación no puede superar 500 caracteres.')
     const type = (cache.package.deviceTypes ?? []).find(item => item.codigo === normalized.tipoCodigo)
     if (!type) throw new Error('Selecciona un tipo disponible en el paquete del servicio.')
-    if (cache.package.areas.some(area => area.dispositivos.some(device => device.id !== serviceDeviceId
-      && device.numero.localeCompare(normalized.numero, 'es', { sensitivity: 'base' }) === 0))) {
-      throw new Error('Ya existe un puesto de monitoreo con ese número en la Sede.')
-    }
     for (const operation of pending.filter(item => (item.kind === 'DEVICE_CREATE' || item.kind === 'DEVICE_REVIEW')
       && item.serviceDeviceId === serviceDeviceId)) {
       await deleteTechnicianMutation(operation)
       if (operation.kind === 'DEVICE_REVIEW' && operation.photoMediaId) await deleteTechnicianMedia(operation.actorId, operation.photoMediaId)
     }
     const now = new Date().toISOString()
-    await saveTechnicianMutation({ ...conflicted, ...normalized, requestId: crypto.randomUUID(), status: 'PENDING', error: null,
+    await saveTechnicianMutation({ ...conflicted, ...normalized, numero: undefined, requestId: crypto.randomUUID(), status: 'PENDING', error: null,
       createdAt: now, updatedAt: now })
     await reloadMutations(serviceId)
     await persistDeviceCreation(serviceId, conflicted.areaId, {
       id: conflicted.serviceDeviceId,
       dispositivoId: conflicted.permanentDeviceId,
-      numero: normalized.numero,
+      numero: '',
       ubicacion: normalized.ubicacion,
       tipoCodigo: type.codigo,
       tipoNombre: type.nombre,

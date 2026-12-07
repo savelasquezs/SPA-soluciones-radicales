@@ -594,11 +594,12 @@ describe('technician services state', () => {
     const store = useTechnicianServicesStore()
     await store.ensurePackage(serviceId)
     expect(await store.applyDeviceCreation(serviceId, areaIds[0]!, {
-      numero: 'D-02', tipoCodigo: 'TRAMPA', ubicacion: 'Junto a la puerta',
+      tipoCodigo: 'TRAMPA', ubicacion: '',
     })).toBe('pending')
-    expect(mutationRecords[0]).toMatchObject({ kind: 'DEVICE_CREATE', areaId: areaIds[0], numero: 'D-02', status: 'PENDING' })
+    expect(mutationRecords[0]).toMatchObject({ kind: 'DEVICE_CREATE', areaId: areaIds[0], ubicacion: '', status: 'PENDING' })
+    expect(mutationRecords[0]).not.toHaveProperty('numero')
     expect(store.currentPackage?.areas[0]?.dispositivos[1]).toMatchObject({
-      numero: 'D-02', tipoNombre: 'Trampa', creadoDuranteServicio: true, creacionPendiente: true,
+      numero: '', tipoNombre: 'Trampa', creadoDuranteServicio: true, creacionPendiente: true,
     })
     expect(api.createTechnicianDevice).not.toHaveBeenCalled()
   })

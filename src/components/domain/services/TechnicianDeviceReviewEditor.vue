@@ -117,8 +117,8 @@ function save(): void {
   <article class="device-card">
     <button class="device-summary" type="button" :aria-expanded="expanded" :aria-controls="`device-review-${device.id}`" @click="emit('toggle')">
       <span class="device-summary__copy">
-        <strong>Puesto {{ device.numero }}</strong>
-        <small>{{ device.ubicacion }}<template v-if="device.tipoNombre"> · {{ device.tipoNombre }}</template></small>
+        <strong>{{ device.numero ? `Puesto ${device.numero}` : 'Puesto nuevo' }}</strong>
+        <small v-if="device.ubicacion || device.tipoNombre">{{ [device.ubicacion, device.tipoNombre].filter(Boolean).join(' · ') }}</small>
       </span>
       <StatusBadge v-if="creationMutation?.status === 'CONFLICT'" tone="warning">Alta en conflicto</StatusBadge>
       <StatusBadge v-else-if="creationMutation" tone="warning">{{ creationMutation.status === 'SENDING' ? 'Creando' : 'Creación local' }}</StatusBadge>

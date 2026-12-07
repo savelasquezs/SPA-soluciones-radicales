@@ -103,9 +103,9 @@ function validMutation(value: unknown, actorId?: string, serviceId?: string): va
   if (record.kind === 'DEVICE_CREATE') return isServiceId(record.areaId)
     && isServiceId(record.permanentDeviceId)
     && isServiceId(record.serviceDeviceId)
-    && typeof record.numero === 'string' && record.numero.trim().length > 0 && record.numero.length <= 100
+    && (record.numero === undefined || (typeof record.numero === 'string' && record.numero.trim().length > 0 && record.numero.length <= 100))
     && typeof record.tipoCodigo === 'string' && record.tipoCodigo.trim().length > 0 && record.tipoCodigo.length <= 160
-    && typeof record.ubicacion === 'string' && record.ubicacion.trim().length > 0 && record.ubicacion.length <= 500
+    && typeof record.ubicacion === 'string' && record.ubicacion.length <= 500
   if (record.kind === 'FINDING_CREATE') return isServiceId(record.areaId)
     && isServiceId(record.findingId)
     && typeof record.descripcion === 'string' && record.descripcion.trim().length > 0 && record.descripcion.length <= 2_000

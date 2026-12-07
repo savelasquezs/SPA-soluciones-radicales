@@ -386,9 +386,9 @@ technicianServiceRoutes.post('/:id/areas/:areaId/devices', async context => {
   const permanentDeviceId = id(payload.permanentDeviceId)
   const serviceDeviceId = id(payload.serviceDeviceId)
   const input = {
-    numero: requiredString(payload.numero, 'El número del dispositivo es obligatorio.', 100),
+    ...(payload.numero === undefined ? {} : { numero: requiredString(payload.numero, 'El número del dispositivo no es válido.', 100) }),
     tipoCodigo: requiredString(payload.tipoCodigo, 'Selecciona un tipo de dispositivo.', 160),
-    ubicacion: requiredString(payload.ubicacion, 'La ubicación del dispositivo es obligatoria.', 500),
+    ubicacion: optionalString(payload.ubicacion === undefined ? '' : payload.ubicacion, 500).trim(),
   }
   const commandPayload = { deviceId, areaId, permanentDeviceId, serviceDeviceId, ...input }
   return context.json(await read(context, (client, technician) => technicianCommand(client, technician.id, requestId, 'DEVICE_CREATE', serviceId, null,

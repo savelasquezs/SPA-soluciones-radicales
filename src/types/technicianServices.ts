@@ -91,7 +91,7 @@ export interface TechnicianDeviceTypeSnapshot {
 }
 
 export interface TechnicianDeviceCreationInput {
-  numero: string
+  numero?: string
   tipoCodigo: string
   ubicacion: string
 }

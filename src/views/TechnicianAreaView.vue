@@ -30,6 +30,9 @@ const serviceId = computed(() => String(route.params.id ?? ''))
 const routeAreaId = computed(() => String(route.params.areaId ?? ''))
 const orderedAreas = computed(() => orderedTechnicianAreas(packageValue.value?.areas ?? []))
 const currentArea = computed(() => orderedAreas.value.find(area => area.id === routeAreaId.value) ?? null)
+const orderedDevices = computed(() => [...(currentArea.value?.dispositivos ?? [])].sort((left, right) =>
+  Number(!left.numero) - Number(!right.numero)
+  || left.numero.replace(/^D-(?=\d+$)/i, '').localeCompare(right.numero.replace(/^D-(?=\d+$)/i, ''), 'es', { numeric: true, sensitivity: 'base' })))
 const areaPickerOpen = ref(false)
 const areaIndex = computed(() => orderedAreas.value.findIndex(area => area.id === routeAreaId.value))
 const loading = ref(true)
@@ -671,7 +674,7 @@ async function retryDevice(serviceDeviceId: string): Promise<void> {
         <TechnicianNewDeviceEditor v-if="newDeviceOpen" :device-types="packageValue?.deviceTypes ?? []" :conflict="creationConflict" :saving="newDeviceSaving" @save="saveNewDevice" @cancel="newDeviceOpen = false" @discard="discardNewDevice" />
         <p v-else-if="canEditRoute && !packageValue?.deviceTypes?.length" class="area-empty">No hay trampas disponibles en el paquete del servicio.</p>
         <p v-if="!currentArea.dispositivos.length" class="area-empty">Esta Área no tiene puestos de monitoreo asignados.</p>
-        <div v-else class="device-list"><div v-for="device in currentArea.dispositivos" :id="`area-item-${device.id}`" :key="device.id" class="area-focus-item" :class="{ 'area-focus-item--invalid': activeIssue?.id === device.id }">
+        <div v-else class="device-list"><div v-for="device in orderedDevices" :id="`area-item-${device.id}`" :key="device.id" class="area-focus-item" :class="{ 'area-focus-item--invalid': activeIssue?.id === device.id }">
           <TechnicianDeviceReviewEditor :device="device" :expanded="openDeviceId === device.id" :creation-mutation="creationMutation(device.id)" :mutation="deviceMutation(device.id)" :editable="canEditRoute" :syncing="syncing" @toggle="toggleDevice(device.id)" @draft="(input, photo) => trackDeviceDraft(device.id, input, photo)" @save="(input, photo) => saveDeviceAndCollapse(device.id, input, photo)" @use-remote="useRemoteDevice(device.id)" @retry="retryDevice(device.id)" />
           <p v-if="activeIssue?.id === device.id" class="area-validation" role="alert">{{ activeIssue.message }}</p>
         </div></div>

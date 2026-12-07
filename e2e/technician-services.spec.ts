@@ -203,8 +203,10 @@ async function setup(page: Page, withPriorFinding = false, failFirstPackage: boo
       const body = request.postDataJSON() as Record<string, string>
       deviceCreations.push(body)
       const type = current.deviceTypes.find(item => item.codigo === body.tipoCodigo)!
+      const next = 1 + Math.max(0, ...current.areas.flatMap(area => area.dispositivos.map(device =>
+        Number(/^(?:D-)?(\d+)$/i.exec(device.numero)?.[1] ?? 0))))
       const device = {
-        id: body.serviceDeviceId!, dispositivoId: body.permanentDeviceId!, numero: body.numero!, ubicacion: body.ubicacion!,
+        id: body.serviceDeviceId!, dispositivoId: body.permanentDeviceId!, numero: body.numero ?? String(next), ubicacion: body.ubicacion ?? '',
         tipoCodigo: type.codigo, tipoNombre: type.nombre, clasificacion: type.clasificacion, plagas: type.plagas,
         estadoAnterior: 'ACTIVO' as const, creadoDuranteServicio: true, revisado: false, revision: null,
       }
@@ -484,7 +486,7 @@ test('a device review and its condition photo survive an offline reload', async 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
 
-test('a new permanent device survives an offline reload before synchronization', async ({ page }) => {
+test('new monitoring points without a location receive consecutive numbers after offline reload', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const api = await setup(page)
   await page.goto(`/servicios/${ids.service}/trabajo`)
@@ -495,17 +497,30 @@ test('a new permanent device survives an offline reload before synchronization',
   })
   const devices = page.locator('.workspace-panel[aria-labelledby="points-title"]')
   await page.locator('.area-tabs').getByRole('button', { name: /Puestos/ }).click()
-  await devices.getByRole('button', { name: 'Agregar puesto' }).click()
-  await page.getByLabel('Número').fill('D-02')
-  await page.getByLabel('Ubicación').fill('Junto a la puerta')
-  await page.locator('form').getByRole('button', { name: 'Agregar puesto' }).click()
-  await expect(page.getByRole('button', { name: /D-02/ })).toContainText('Creación local')
+  const addDevice = devices.locator('.workspace-panel__actions').getByRole('button', { name: 'Agregar puesto' })
+  const form = devices.locator('form')
+  await addDevice.click()
+  await expect(form.getByLabel('Número')).toHaveCount(0)
+  await expect(form.getByLabel('Ubicación (opcional)')).toHaveValue('')
+  await form.getByRole('button', { name: 'Agregar puesto' }).click()
+  await expect(form).toBeHidden()
+  await addDevice.click()
+  await form.getByRole('button', { name: 'Agregar puesto' }).click()
+  await expect(devices.getByRole('button', { name: /Puesto nuevo.*Creación local/ })).toHaveCount(2)
   await page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }))
   await page.reload()
   await page.locator('.area-tabs').getByRole('button', { name: /Puestos/ }).click()
-  await expect(page.getByRole('button', { name: /D-02/ })).toContainText('Creación local')
+  await expect(devices.getByRole('button', { name: /Puesto nuevo.*Creación local/ })).toHaveCount(2)
   expect(api.deviceCreations).toHaveLength(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true })
+    window.dispatchEvent(new Event('online'))
+  })
+  await expect(devices.locator('.device-summary__copy strong')).toHaveText(['Puesto D-01', 'Puesto 2', 'Puesto 3'])
+  expect(api.deviceCreations).toHaveLength(2)
+  expect(api.deviceCreations[0]).toMatchObject({ ubicacion: '' })
+  expect(api.deviceCreations[0]).not.toHaveProperty('numero')
 })
 
 test('criterion photos require an observation and survive offline reload before saving', async ({ page }) => {
