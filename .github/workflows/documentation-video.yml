@@ -19,6 +19,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   id-token: write
 
 concurrency:
@@ -55,6 +56,7 @@ jobs:
           DOCS_VIDEO_ID="${VIDEO_ID}" node scripts/documentation/video-target.mjs
 
       - name: Validate Google Cloud configuration
+        if: env.DOCS_VIDEO_ID != 'finanzas-caja-tecnicos-v1'
         shell: bash
         env:
           WIF_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
@@ -66,6 +68,7 @@ jobs:
           test -n "$SERVICE_ACCOUNT" || { echo "::error::Falta la variable GCP_SERVICE_ACCOUNT"; exit 1; }
 
       - name: Authenticate to Google Cloud
+        if: env.DOCS_VIDEO_ID != 'finanzas-caja-tecnicos-v1'
         uses: google-github-actions/auth@v3
         with:
           project_id: ${{ vars.GCP_PROJECT_ID }}
@@ -73,6 +76,7 @@ jobs:
           service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
 
       - name: Set up Google Cloud SDK
+        if: env.DOCS_VIDEO_ID != 'finanzas-caja-tecnicos-v1'
         uses: google-github-actions/setup-gcloud@v3
 
       - run: npm ci
@@ -86,7 +90,40 @@ jobs:
           fi
 
       - name: Generate narration
+        if: env.DOCS_VIDEO_ID != 'finanzas-caja-tecnicos-v1'
         run: npm run docs:tts
+
+      - name: Recover verified narration from the first recording attempt
+        if: env.DOCS_VIDEO_ID == 'finanzas-caja-tecnicos-v1'
+        uses: actions/download-artifact@v4
+        with:
+          name: documentation-video-finanzas-caja-tecnicos-v1
+          github-token: ${{ github.token }}
+          run-id: 47840361399
+          path: ${{ runner.temp }}/cash-video-first-attempt
+
+      - name: Prepare recovered narration
+        if: env.DOCS_VIDEO_ID == 'finanzas-caja-tecnicos-v1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p docs-media
+          cp -R "$RUNNER_TEMP/cash-video-first-attempt/audio" docs-media/audio
+          node --input-type=module <<'JS'
+          import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+          import { basename, resolve } from 'node:path'
+
+          const timingFile = 'docs-media/audio/timings.json'
+          const timings = JSON.parse(readFileSync(timingFile, 'utf8'))
+          const narration = JSON.parse(readFileSync('e2e/documentation/tech-cash.narration.json', 'utf8'))
+          for (const { id, text } of narration.segments) {
+            const audio = timings.segments[id]
+            if (!audio || audio.text !== text) throw new Error(`El audio de ${id} no coincide con el guion.`)
+            audio.file = resolve('docs-media/audio/segments', basename(audio.file))
+            if (!existsSync(audio.file)) throw new Error(`Falta el audio de ${id}.`)
+          }
+          writeFileSync(timingFile, JSON.stringify(timings, null, 2) + '\n')
+          JS
 
       - name: Install Chromium
         run: npx playwright install --with-deps chromium

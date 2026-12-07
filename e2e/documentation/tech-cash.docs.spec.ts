@@ -68,10 +68,14 @@ test('video: cobro técnico, comprobante de transferencia y saldo de caja', asyn
     await transfer.locator('input[type="file"]:not([capture])').setInputFiles({
       name:'comprobante-demo.png',mimeType:'image/png',buffer:Buffer.from(encoded,'base64'),
     })
-    const updated = page.waitForResponse(response =>
-      new URL(response.url()).pathname.endsWith('/proof') && response.request().method() === 'POST')
-    await demoClick(transfer.getByRole('button',{name:'Subir',exact:true}))
-    expect((await updated).ok()).toBe(true)
+    const upload = transfer.getByRole('button', { name: 'Subir', exact: true })
+    await expect(upload).toBeEnabled()
+    const [updated] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/proof')
+        && response.request().method() === 'POST'),
+      demoClick(upload),
+    ])
+    expect(updated.ok()).toBe(true)
     await expect(transfer.getByRole('button',{name:'Ver comprobante'})).toBeVisible()
   })
   await scene('delivery',async () => {

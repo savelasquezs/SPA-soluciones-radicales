@@ -114,7 +114,11 @@ export async function setupFinance(page: Page, role: 'ADMINISTRADOR' | 'TECNICO'
       reports.push(report)
       return json(report)
     }
-    if(path.endsWith('/proof/upload-url')) return json({url:'https://upload.example.test/proof',storagePath:'demo/proof.png',contentType:'image/png'})
+    if(path.endsWith('/proof/upload-url')) return json({
+      url: 'https://upload.example.test/proof',
+      storagePath: 'demo/proof',
+      contentType: request.postDataJSON().contentType,
+    })
     if(path.endsWith('/proof') && request.method()==='POST') {
       const payment=reports.find(p=>path.includes(p.id))!
       payment.comprobanteDisponible=true
