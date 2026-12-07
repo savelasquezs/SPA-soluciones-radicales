@@ -254,7 +254,7 @@
       "id": "integraciones-google-v1",
       "title": "Integraciones",
       "scope": "Cuenta empresarial, OAuth, Gmail, Calendar y prueba controlada",
-      "status": "recording",
+      "status": "candidate_validated",
       "branch": "video/integraciones-google-v1",
       "commit": "be6c9cbff3f6724fbe22316960699fe0beadfee8",
       "runId": 47827212242,
@@ -269,14 +269,43 @@
           "Prueba local de navegador superada"
         ],
         "limitations": "El retorno de consentimiento y el envío de Gmail se simulan con datos ficticios. Calendar sincroniza cambios de Agenda; Integraciones no tiene botón de prueba Calendar."
-      }
+      },
+      "artifactId": 16062422908,
+      "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47827212242/artifacts/16062422908",
+      "artifactSha256": "c2cb5c7932f240fa4d5c1ad2ba0f7d7e920b415c4b9966258c65feeb4b889c82",
+      "expiresAt": "2027-01-06T13:11:34Z",
+      "durationSeconds": 71.4,
+      "editorialReview": "pending",
+      "resolution": "1920x1080",
+      "codecs": "H.264 + AAC",
+      "note": "GitHub Actions superó la validación. ZIP cotejado por SHA-256. Incluye timeline y audios."
     },
     {
       "order": 7,
       "id": "servicios-programacion-v1",
       "title": "Programación de servicios",
       "scope": "Principal, refuerzo, residencial, técnicos, productos, precios y duración",
-      "status": "pending"
+      "status": "recording",
+      "branch": "video/servicios-programacion-v1",
+      "commit": "13c1251c7f29fec004335e8de86f2ea68734a93e",
+      "runId": 47828214399,
+      "runUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47828214399",
+      "previousRuns": [
+        {
+          "runId": 47828106673,
+          "conclusion": "cancelled",
+          "reason": "Se canceló durante npm ci para incluir la retirada del cursor en el cierre."
+        }
+      ],
+      "audit": {
+        "base": "1633280e484bf22023ab662d7f37691e3e986f6f",
+        "evidence": [
+          "docs/product/service-scheduling.md",
+          "src/components/domain/services/ServiceForm.vue",
+          "e2e/admin-services.spec.ts",
+          "Prueba local superada con Principal, Refuerzo y Casa; capa de subtítulos comprobada en Chromium"
+        ]
+      }
     },
     {
       "order": 8,
