@@ -1088,7 +1088,30 @@
       "artifactId": 16070810108,
       "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47841671575/artifacts/16070810108",
       "artifactSha256": "682379dd46810e6735af04f8ee704849cb48fddec4086973ba905b7064e3901d",
-      "editorialReview": "pending"
+      "editorialReview": "verified",
+      "privateBackup": {
+        "bucket": "sr-documentation-candidates",
+        "archiveKey": "candidates/finanzas-caja-tecnicos-v1/artifact.zip",
+        "archiveSha256": "682379dd46810e6735af04f8ee704849cb48fddec4086973ba905b7064e3901d",
+        "archiveVerified": true,
+        "additionalVerified": [
+          "subtitles.srt",
+          "narration.json",
+          "validation.json"
+        ]
+      },
+      "publicMedia": {
+        "bucket": "sr-documentation-media",
+        "verified": true,
+        "key": "manual/finanzas-caja-tecnicos/v1/finanzas-caja-tecnicos-v1.mp4",
+        "url": "https://pub-2559f81105d04a23a042fba8f4f13697.r2.dev/manual/finanzas-caja-tecnicos/v1/finanzas-caja-tecnicos-v1.mp4"
+      },
+      "mintlify": {
+        "path": "administracion/caja-tecnicos",
+        "status": "merged_pending_deploy",
+        "pullRequest": "https://github.com/savelasquezs/docs/pull/38",
+        "commit": "b700f3dff00844c0a14f5d3de64b34067b2ab309"
+      }
     },
     {
       "order": 21,
