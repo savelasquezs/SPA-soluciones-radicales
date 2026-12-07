@@ -52,5 +52,14 @@
     "output": "clientes-gestion-sedes-v1.mp4",
     "artifact": "documentation-video-clientes-gestion-sedes-v1",
     "metadataTitle": "Gestión de sedes · Manual de usuario"
+  },
+  "informes-tecnicos-v1": {
+    "id": "informes-tecnicos-v1",
+    "narration": "e2e/documentation/service-report.narration.json",
+    "spec": "e2e/documentation/service-report.docs.spec.ts",
+    "storyboard": "e2e/documentation/service-report.storyboard.md",
+    "output": "informes-tecnicos-v1.mp4",
+    "artifact": "documentation-video-informes-tecnicos-v1",
+    "metadataTitle": "Informes técnicos · Manual de usuario"
   }
 }

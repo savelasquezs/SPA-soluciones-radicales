@@ -1,0 +1,15 @@
+{
+  "title":"Informes técnicos",
+  "subtitle":"Historial, gráficas, PDF y acceso del cliente",
+  "segments":[
+    {"id":"intro","text":"Aprende a abrir un informe técnico, revisar sus evidencias y preparar una copia o un envío al cliente."},
+    {"id":"history","text":"En Servicios, entra a Historial y abre el Informe de un Principal finalizado."},
+    {"id":"evidence","text":"El informe reúne los resultados, las evidencias de la visita y las firmas del técnico y del cliente."},
+    {"id":"trends","text":"Consulta la tendencia de cumplimiento y capturas. Señala un punto de la gráfica para ver la cifra de esa visita."},
+    {"id":"print","text":"Usa Imprimir o Guardar PDF para elegir A cuatro desde tu navegador y conservar una copia del informe."},
+    {"id":"send","text":"Para compartir los documentos, usa Enviar informe. Revisa los destinatarios y los certificados incluidos."},
+    {"id":"access","text":"El correo incluye un botón y un código QR para abrir el mismo informe. El cliente puede consultarlo por noventa días sin iniciar sesión."},
+    {"id":"public","text":"Este es el informe al que accede el cliente. Puede consultar las evidencias e imprimir su copia."},
+    {"id":"outro","text":"Ya puedes consultar y compartir el informe con la información de la visita que corresponda."}
+  ]
+}
