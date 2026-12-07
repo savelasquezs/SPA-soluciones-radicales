@@ -502,7 +502,29 @@
       "resolution": "1920x1080",
       "codecs": "H.264 + AAC",
       "note": "GitHub Actions y FFprobe validaron el MP4. ZIP cotejado por SHA-256. El indicador de desarrollo de Vue está oculto solo en la captura.",
-      "editorialReview": "pending"
+      "editorialReview": "verified",
+      "privateBackup": {
+        "bucket": "sr-documentation-candidates",
+        "archiveKey": "candidates/servicios-proximos-confirmar-v1/artifact.zip",
+        "archiveSha256": "3414b7e44b52b98c76b036796547de8499ac1ada10fc87556915d3f54169f7e9",
+        "archiveVerified": true,
+        "additionalVerified": [
+          "subtitles.srt",
+          "narration.json",
+          "validation.json"
+        ]
+      },
+      "publicMedia": {
+        "verified": true,
+        "key": "manual/servicios-proximos-confirmar/v1/servicios-proximos-confirmar-v1.mp4",
+        "url": "https://pub-2559f81105d04a23a042fba8f4f13697.r2.dev/manual/servicios-proximos-confirmar/v1/servicios-proximos-confirmar-v1.mp4"
+      },
+      "mintlify": {
+        "path": "operacion/proximos-confirmar",
+        "status": "merged_pending_deploy",
+        "pullRequest": "https://github.com/savelasquezs/docs/pull/26",
+        "commit": "10b2e621d4bd8f608421bb11b788fde0aac3020f"
+      }
     },
     {
       "order": 10,
