@@ -1,0 +1,102 @@
+{
+  "title": "Métodos de aplicación",
+  "subtitle": "Crear, editar, activar y asociar métodos a productos",
+  "segments": [
+    {
+      "id": "intro",
+      "text": "Aprende a administrar los métodos de aplicación y asociarlos a los productos del catálogo MIP."
+    },
+    {
+      "id": "catalog",
+      "text": "Desde Configuración, abre Catálogos MIP."
+    },
+    {
+      "id": "methods",
+      "text": "En Productos, selecciona Métodos de aplicación para abrir su catálogo auxiliar."
+    },
+    {
+      "id": "list",
+      "text": "Aquí puedes consultar los métodos activos e inactivos. Cada método tiene un nombre y un estado."
+    },
+    {
+      "id": "new",
+      "text": "Selecciona Nuevo método."
+    },
+    {
+      "id": "name",
+      "text": "Escribe un nombre que permita reconocer la técnica de aplicación. Usaremos un ejemplo ficticio."
+    },
+    {
+      "id": "create",
+      "text": "Selecciona Crear método para guardarlo."
+    },
+    {
+      "id": "created",
+      "text": "El método aparece en Activos y ya está disponible para asociarlo a productos."
+    },
+    {
+      "id": "edit",
+      "text": "Selecciona Editar para actualizar su nombre."
+    },
+    {
+      "id": "rename",
+      "text": "Modifica el nombre del método."
+    },
+    {
+      "id": "save",
+      "text": "Selecciona Guardar cambios. El nombre se actualiza en el catálogo."
+    },
+    {
+      "id": "deactivate",
+      "text": "Si el método deja de utilizarse, selecciona Desactivar. Las referencias existentes se conservan."
+    },
+    {
+      "id": "confirm-off",
+      "text": "Confirma la desactivación para impedir nuevas selecciones."
+    },
+    {
+      "id": "inactive",
+      "text": "En Inactivos puedes localizar los métodos retirados del uso habitual."
+    },
+    {
+      "id": "reactivate",
+      "text": "Para recuperar un método, selecciona Reactivar."
+    },
+    {
+      "id": "confirm-on",
+      "text": "Confirma la reactivación y consulta nuevamente los métodos activos."
+    },
+    {
+      "id": "delete-rule",
+      "text": "Eliminar solo se utiliza si el método no tiene referencias ni historial. En este ejemplo lo conservaremos."
+    },
+    {
+      "id": "return",
+      "text": "Cierra el catálogo auxiliar para regresar a Productos."
+    },
+    {
+      "id": "product",
+      "text": "Abre la edición de un producto para configurar sus métodos de aplicación."
+    },
+    {
+      "id": "picker",
+      "text": "Abre Métodos de aplicación. Un producto puede tener más de un método asociado."
+    },
+    {
+      "id": "select",
+      "text": "Selecciona el método que acabas de crear, manteniendo también el método existente."
+    },
+    {
+      "id": "save-product",
+      "text": "Cierra el selector y guarda los cambios del producto."
+    },
+    {
+      "id": "result",
+      "text": "La columna Métodos muestra las técnicas asociadas al producto."
+    },
+    {
+      "id": "outro",
+      "text": "Ya puedes administrar métodos y asociarlos a los productos sin perder sus referencias históricas."
+    }
+  ]
+}

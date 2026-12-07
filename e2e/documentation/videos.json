@@ -52,5 +52,14 @@
     "output": "clientes-gestion-sedes-v1.mp4",
     "artifact": "documentation-video-clientes-gestion-sedes-v1",
     "metadataTitle": "Gestión de sedes · Manual de usuario"
+  },
+  "mip-metodos-aplicacion-v1": {
+    "id": "mip-metodos-aplicacion-v1",
+    "narration": "e2e/documentation/mip-methods.narration.json",
+    "spec": "e2e/documentation/mip-methods.docs.spec.ts",
+    "storyboard": "e2e/documentation/mip-methods.storyboard.md",
+    "output": "mip-metodos-aplicacion-v1.mp4",
+    "artifact": "documentation-video-mip-metodos-aplicacion-v1",
+    "metadataTitle": "Métodos de aplicación · Manual de usuario"
   }
 }
