@@ -172,7 +172,7 @@ function removeStoredPhoto(index: number): void {
 <style scoped>
  .criterion-card--invalid { border-color:var(--danger); }
 .criterion-validation { margin:0; color:var(--danger); font-size:0.78rem; }
-.criterion-hint { margin:0; font-size:0.77rem; color:var(--text-secondary); }
+.criterion-hint { margin:0; font-size:0.77rem; color:var(--warning); }
 .criterion-card { display:grid; gap:0.65rem; border:1px solid var(--border); border-radius:var(--radius); padding:0.7rem; }
 header { display:flex; align-items:flex-start; justify-content:space-between; gap:0.75rem; }
 h3, p { margin:0; }
