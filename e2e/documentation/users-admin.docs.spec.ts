@@ -170,7 +170,12 @@ test('video: gestión de usuarios', async ({ page }) => {
   await narrate('create', async clock => {
     await clock.until(.32); await demoClick(create.getByRole('button', { name: 'Crear usuario', exact: true }))
     await expect(create).toBeHidden()
-    await expect(page.getByText('Usuario creado correctamente.', { exact: true })).toBeVisible()
+    const createdRow = page.locator('tr').filter({ hasText: name })
+    await expect(createdRow).toBeVisible()
+    await expect(createdRow.getByText('Técnico', { exact: true })).toBeVisible()
+    await expect(createdRow.getByText('Vigente', { exact: true })).toBeVisible()
+    await expect(createdRow.getByText('Activo', { exact: true })).toBeVisible()
+    await showCaption(page, segmentText(narration, 'create'))
   })
   const row = page.locator('tr').filter({ hasText: name })
   await narrate('created', async clock => {
