@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test'
 import type { AdminService, ServiceInput, ServiceLink, ServiceMutation, ServiceSchedule, ServiceTechnician, ServiceWorkspace, UpcomingService } from '../../src/types/adminServices'
-import { addDateDays, addInstantDays, fromBogotaInput, scheduleEnd, suggestReinforcement, todayBogota, toBogotaInput } from '../../src/helpers/adminServices'
+import { addDateDays, addInstantDays, fromBogotaInput, scheduleEnd, serviceHistoryDate, suggestReinforcement, todayBogota, toBogotaInput } from '../../src/helpers/adminServices'
 
 export const uid=(n: number)=>`10000000-0000-4000-8000-${String(n).padStart(12,'0')}`
 export const ids={ admin:uid(1),tech:uid(2),other:uid(3),third:uid(4),site:uid(5),client:uid(6),product:uid(7),principal:uid(8),refuerzo:uid(9),upcoming:uid(10),homeSite:uid(11),homeClient:uid(12) }
@@ -92,7 +92,7 @@ export async function setup(page: Page, role: 'ADMINISTRADOR' | 'TECNICO'='ADMIN
       if(failList) { failList=false;await json(route,{ error:'No fue posible cargar los servicios.' },500);return }
       synchronize()
       const items=records.filter(item=>{
-        const shownAt=url.searchParams.get('tab')==='history' && item.estado==='CANCELADO' ? item.canceladoAt ?? item.inicioProgramado : item.inicioProgramado
+        const shownAt=url.searchParams.get('tab')==='history' ? serviceHistoryDate(item) : item.inicioProgramado
         const d=toBogotaInput(shownAt).slice(0,10)
         return d >= (url.searchParams.get('from') || '') && d <= (url.searchParams.get('to') || '9999') && (url.searchParams.get('tab')!=='history' || ['FINALIZADO','CANCELADO'].includes(item.estado))
       })
@@ -143,7 +143,7 @@ export async function setup(page: Page, role: 'ADMINISTRADOR' | 'TECNICO'='ADMIN
         const child=records.find(value=>value.servicioPrincipalId===item.id)
         if(child && body.refuerzo) schedule(child,body.refuerzo.programacion)
       } else if(parts[1]==='cancel' && body) {
-        for(const candidate of records.filter(value=>value.id===item.id || (value.servicioPrincipalId===item.id && value.estado==='PROGRAMADO'))) { candidate.estado='CANCELADO';candidate.version++;candidate.motivoCancelacion=body.reason ?? '';candidate.canceladoAt=scheduleStart;candidate.canceladoAt=new Date().toISOString() }
+        for(const candidate of records.filter(value=>value.id===item.id || (value.servicioPrincipalId===item.id && value.estado==='PROGRAMADO'))) { candidate.estado='CANCELADO';candidate.version++;candidate.motivoCancelacion=body.reason ?? '';candidate.canceladoAt=serviceDay===day ? new Date().toISOString() : scheduleStart }
       } else if(parts[1]==='payment' && body) {
         const pay=body.input as unknown as AdminService['pago']
         item.pago={ ...item.pago,...pay,recaudadoPorNombre:pay.recaudadoPorId===ids.admin ? 'Admin de prueba' : people.find(person=>person.id===pay.recaudadoPorId)?.nombreCompleto ?? null };item.version++
