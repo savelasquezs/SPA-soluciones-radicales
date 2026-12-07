@@ -755,7 +755,7 @@
       "id": "tecnico-hallazgos-v1",
       "title": "Gestión de hallazgos",
       "scope": "Apertura, seguimiento, acciones correctivas, fotos y cierre; auditar sincronización",
-      "status": "recording",
+      "status": "candidate_validated",
       "branch": "video/tecnico-hallazgos-v1",
       "commit": "f042cab53cb667ccdfd68c2bea972370d9f1b166",
       "runId": 47835424630,
@@ -767,14 +767,35 @@
           "Seis E2E de producto aprobados, incluida evidencia compartida, recarga offline y reintento de seguimiento por conflicto de versión (e2e/technician-services.spec.ts).",
           "Playwright verificó guardar observación y evidencia de un criterio con incumplimiento, actualizar un hallazgo anterior y resolverlo con confirmación en modo local."
         ]
-      }
+      },
+      "durationSeconds": 64.166667,
+      "codecs": "H.264 + AAC",
+      "resolution": "1920x1080",
+      "expiresAt": "2027-01-06T13:56:56Z",
+      "artifactId": 16066903391,
+      "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47835424630/artifacts/16066903391",
+      "artifactSha256": "df82736183f9a56151bb2591b1a4f6a6ef41278d4a3046a182a3b8e9e349f7db",
+      "editorialReview": "pending"
     },
     {
       "order": 15,
       "id": "tecnico-finalizacion-v1",
       "title": "Finalización",
       "scope": "Vehículos atendidos, pendientes, firmas, sincronización y envío",
-      "status": "pending_audit"
+      "status": "recording",
+      "branch": "video/tecnico-finalizacion-v1",
+      "commit": "fa123f2f681f21ce7157471050669c70e2707103",
+      "runId": 47836216342,
+      "runUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47836216342",
+      "audit": {
+        "base": "8c373915b3d90de76aaa397bc5b0f047fc9245ca",
+        "evidence": [
+          "docs/product/service-execution.md",
+          "docs/product/site-vehicles.md",
+          "docs/product/service-report.md",
+          "Playwright verificó selección de vehículo, observaciones, firmas simuladas, cola sin conexión, sincronización y apertura del envío opcional sin despachar el correo."
+        ]
+      }
     },
     {
       "order": 16,
