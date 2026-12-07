@@ -1,0 +1,16 @@
+{
+  "title": "Próximos por confirmar",
+  "subtitle": "Seguimiento, contacto y agendamiento",
+  "segments": [
+    { "id":"intro", "text":"Aprende a dar seguimiento a una próxima visita y a convertirla en un servicio después de confirmar con el cliente." },
+    { "id":"open", "text":"En Servicios, abre Próximos por confirmar. Las fechas sugeridas se calculan según la periodicidad de la sede." },
+    { "id":"row", "text":"Revisa la visita sugerida, el último servicio y los datos de contacto. Una propuesta aún no reserva horario ni equipo." },
+    { "id":"follow-up", "text":"Abre el seguimiento. Puedes registrar un contacto realizado, dejar una nota y programar un nuevo contacto si se pospone." },
+    { "id":"save-follow-up", "text":"Guarda el seguimiento para que el equipo pueda consultar lo acordado y el último contacto registrado." },
+    { "id":"email", "text":"Si vas a escribir por correo, abre la vista previa. Revisa el destinatario y el texto antes de solicitar el envío." },
+    { "id":"schedule", "text":"Cuando el cliente confirme, selecciona Agendar. El formulario recupera el cliente, la sede y la fecha sugerida." },
+    { "id":"confirm", "text":"Revisa el horario, asigna el responsable y marca que el cliente confirmó la fecha y la hora. Luego selecciona Agendar servicio." },
+    { "id":"result", "text":"La propuesta sale de los pendientes al guardarse como visita confirmada. Puedes consultarla desde Agenda." },
+    { "id":"outro", "text":"Así mantienes el seguimiento separado de las visitas que ya confirmó el cliente." }
+  ]
+}
