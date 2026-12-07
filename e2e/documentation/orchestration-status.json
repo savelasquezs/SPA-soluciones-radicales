@@ -1062,16 +1062,24 @@
       "scope": "Reportes, comprobantes, entregas y saldo",
       "status": "recording",
       "branch": "video/finanzas-caja-tecnicos-v1",
-      "commit": "fb6febcb771263cdd508a895dcdb542bb37ff0c8",
-      "runId": 47840361399,
-      "runUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47840361399",
+      "commit": "cc7b65eb94f64e4eba60690bd0b69b4a9fcf3396",
+      "runId": 47841671575,
+      "runUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47841671575",
       "audit": {
         "base": "8c373915b3d90de76aaa397bc5b0f047fc9245ca",
         "evidence": [
           "docs/product/payments-cash-receivables.md",
           "e2e/fixtures/finance.ts",
           "Playwright verificó reporte de cobro, carga ficticia de comprobante, saldo de Mi caja y entrega parcial registrada desde Administración con movimiento y saldo actualizados."
-        ]
+        ],
+        "firstAttempt": {
+          "runId": 47840361399,
+          "artifactId": 16068313968,
+          "commit": "fb6febcb771263cdd508a895dcdb542bb37ff0c8",
+          "result": "capture_failed",
+          "observation": "El navegador recargó la pantalla al iniciar la carga del comprobante y la prueba no recibió la confirmación del POST.",
+          "recovery": "La grabación de demostración usa un build estático y recupera sin cambios las nueve pistas Chirp verificadas del primer ZIP."
+        }
       }
     },
     {
