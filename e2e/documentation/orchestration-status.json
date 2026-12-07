@@ -1138,7 +1138,34 @@
       "artifactId": 16070460968,
       "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47842550894/artifacts/16070460968",
       "artifactSha256": "b985a3cad9e7365b1fb4ae9021c50b39a55718c98acde665c9f2bfd9147f3b33",
-      "editorialReview": "pending"
+      "editorialReview": "verified",
+      "privateBackup": {
+        "bucket": "sr-documentation-candidates",
+        "archiveKey": "candidates/clientes-sedes-v2/artifact.zip",
+        "archiveSha256": "b985a3cad9e7365b1fb4ae9021c50b39a55718c98acde665c9f2bfd9147f3b33",
+        "archiveVerified": true,
+        "additionalVerified": [
+          "subtitles.srt",
+          "narration.json",
+          "validation.json",
+          "editorial-repair.json",
+          "timeline-final.json",
+          "final.mp4"
+        ]
+      },
+      "publicMedia": {
+        "bucket": "sr-documentation-media",
+        "verified": true,
+        "key": "manual/clientes-sedes/v2/clientes-sedes-v2.mp4",
+        "url": "https://pub-2559f81105d04a23a042fba8f4f13697.r2.dev/manual/clientes-sedes/v2/clientes-sedes-v2.mp4"
+      },
+      "mintlify": {
+        "path": "gestion/sedes",
+        "status": "merged_pending_deploy",
+        "pullRequest": "https://github.com/savelasquezs/docs/pull/39",
+        "commit": "e5b133184c2bb2c48ce94d210e6ae3537afb7874"
+      },
+      "editorialNotes": "Se recortaron 2,9 s en silencio durante la carga inicial del navegador. Se conservaron los WAV y el ZIP original y se validaron las marcas del corte final."
     }
   ]
 }
