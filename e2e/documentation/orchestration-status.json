@@ -876,7 +876,30 @@
       "artifactId": 16066019079,
       "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47837093030/artifacts/16066019079",
       "artifactSha256": "ab1cbb2a79821d2a5f2c49705f824db8f5f600a6dd32e1e1c517909dfd70f273",
-      "editorialReview": "pending"
+      "editorialReview": "verified",
+      "privateBackup": {
+        "bucket": "sr-documentation-candidates",
+        "archiveKey": "candidates/tecnico-refuerzos-residenciales-v1/artifact.zip",
+        "archiveSha256": "ab1cbb2a79821d2a5f2c49705f824db8f5f600a6dd32e1e1c517909dfd70f273",
+        "archiveVerified": true,
+        "additionalVerified": [
+          "subtitles.srt",
+          "narration.json",
+          "validation.json"
+        ]
+      },
+      "publicMedia": {
+        "bucket": "sr-documentation-media",
+        "verified": true,
+        "key": "manual/tecnico-refuerzos-residenciales/v1/tecnico-refuerzos-residenciales-v1.mp4",
+        "url": "https://pub-2559f81105d04a23a042fba8f4f13697.r2.dev/manual/tecnico-refuerzos-residenciales/v1/tecnico-refuerzos-residenciales-v1.mp4"
+      },
+      "mintlify": {
+        "path": "operacion/refuerzos-residenciales",
+        "status": "merged_pending_deploy",
+        "pullRequest": "https://github.com/savelasquezs/docs/pull/33",
+        "commit": "8d3d457c3fe982a0d2a94edffdc50d9f80d87c4f"
+      }
     },
     {
       "order": 17,
