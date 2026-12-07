@@ -32,7 +32,18 @@
       "expiresAt": "2027-01-06T10:39:12Z",
       "editorialReview": "pending",
       "resolution": "1920x1080",
-      "codecs": "H.264 + AAC"
+      "codecs": "H.264 + AAC",
+      "privateBackup": {
+        "bucket": "sr-documentation-candidates",
+        "archiveKey": "candidates/inicio-primeros-pasos-v1/artifact.zip",
+        "archiveSha256": "f23eb848fada6284b130938fb1b5ca15f858c43b28f2c50280d29caad0f9d05e",
+        "archiveVerified": true
+      },
+      "mintlify": {
+        "path": "primeros-pasos",
+        "pullRequest": "https://github.com/savelasquezs/docs/pull/17",
+        "status": "draft"
+      }
     },
     {
       "order": 2,
