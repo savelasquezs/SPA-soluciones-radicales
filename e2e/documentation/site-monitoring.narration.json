@@ -1,0 +1,15 @@
+{
+  "title": "Seguimiento de sedes",
+  "subtitle": "Puestos, hallazgos, fotos e historial",
+  "segments": [
+    { "id":"intro", "text":"Aprende a revisar lo que ocurrió en una sede desde sus puestos, hallazgos e historial de servicios." },
+    { "id":"site", "text":"Abre la sede desde Clientes. Con el rol Administrador puedes consultar los registros del trabajo técnico." },
+    { "id":"points", "text":"En Puestos de monitoreo, identifica el puesto por número, ubicación, área o trampa." },
+    { "id":"reviews", "text":"Abre un puesto para consultar el historial de revisiones. Cada revisión conserva la condición y las capturas registradas en esa visita." },
+    { "id":"photo", "text":"Selecciona Fotos para ver las evidencias de la revisión. Puedes ampliar la imagen desde el visor." },
+    { "id":"findings", "text":"En Hallazgos, revisa los pendientes de la sede y sus estados. Abre un registro para ver su seguimiento." },
+    { "id":"finding-detail", "text":"El detalle muestra la descripción, la acción correctiva y las evidencias disponibles. Aquí puedes consultar las fotos de apertura." },
+    { "id":"history", "text":"En Historial de servicios, consulta las visitas de esta sede. Puedes filtrar el historial y abrir un informe cuando esté disponible." },
+    { "id":"outro", "text":"Ya puedes consultar la evolución de una sede y ubicar las evidencias de cada visita." }
+  ]
+}

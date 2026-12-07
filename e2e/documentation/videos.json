@@ -52,5 +52,14 @@
     "output": "clientes-gestion-sedes-v1.mp4",
     "artifact": "documentation-video-clientes-gestion-sedes-v1",
     "metadataTitle": "Gestión de sedes · Manual de usuario"
+  },
+  "sedes-seguimiento-v1": {
+    "id": "sedes-seguimiento-v1",
+    "narration": "e2e/documentation/site-monitoring.narration.json",
+    "spec": "e2e/documentation/site-monitoring.docs.spec.ts",
+    "storyboard": "e2e/documentation/site-monitoring.storyboard.md",
+    "output": "sedes-seguimiento-v1.mp4",
+    "artifact": "documentation-video-sedes-seguimiento-v1",
+    "metadataTitle": "Seguimiento de sedes · Manual de usuario"
   }
 }
