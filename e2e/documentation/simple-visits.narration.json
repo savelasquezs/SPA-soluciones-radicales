@@ -1,0 +1,38 @@
+{
+  "title": "Refuerzos y residenciales",
+  "subtitle": "Flujo simplificado de las visitas",
+  "segments": [
+    {
+      "id": "intro",
+      "text": "Aprende a reconocer un Refuerzo y una visita residencial, y a cerrar cada una desde su flujo simplificado."
+    },
+    {
+      "id": "ref",
+      "text": "En Mis servicios, identifica el Refuerzo en la tarjeta. Abre la visita y comprueba sus datos."
+    },
+    {
+      "id": "products",
+      "text": "En el detalle, abre Productos previstos y revisa la información antes de iniciar."
+    },
+    {
+      "id": "start-ref",
+      "text": "Con conexión, pulsa Iniciar servicio. El Refuerzo abre Revisión y cierre sin el recorrido MIP completo por áreas. Registra ambas firmas para finalizar."
+    },
+    {
+      "id": "home",
+      "text": "Para una visita residencial, comprueba el cliente y la dirección. Iníciala de la misma forma, cuando tengas conexión."
+    },
+    {
+      "id": "close-home",
+      "text": "La visita residencial también abre Revisión y cierre. Completa ambas firmas para terminar."
+    },
+    {
+      "id": "completed",
+      "text": "Al cerrar la visita residencial, puedes reportar el cobro cuando corresponda. El Refuerzo se presta sin cobro."
+    },
+    {
+      "id": "outro",
+      "text": "Ya puedes distinguir las visitas simplificadas y usar el cierre correcto en cada caso."
+    }
+  ]
+}

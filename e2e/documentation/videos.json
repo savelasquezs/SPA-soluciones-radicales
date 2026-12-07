@@ -52,5 +52,14 @@
     "output": "clientes-gestion-sedes-v1.mp4",
     "artifact": "documentation-video-clientes-gestion-sedes-v1",
     "metadataTitle": "Gestión de sedes · Manual de usuario"
+  },
+  "tecnico-refuerzos-residenciales-v1": {
+    "id": "tecnico-refuerzos-residenciales-v1",
+    "narration": "e2e/documentation/simple-visits.narration.json",
+    "spec": "e2e/documentation/simple-visits.docs.spec.ts",
+    "storyboard": "e2e/documentation/simple-visits.storyboard.md",
+    "output": "tecnico-refuerzos-residenciales-v1.mp4",
+    "artifact": "documentation-video-tecnico-refuerzos-residenciales-v1",
+    "metadataTitle": "Refuerzos y residenciales · Manual de usuario"
   }
 }
