@@ -1,0 +1,42 @@
+{
+  "title": "Caja de técnicos",
+  "subtitle": "Cobros reportados, comprobantes y efectivo por entregar",
+  "segments": [
+    {
+      "id": "intro",
+      "text": "Aprende a reportar un cobro y a consultar tu efectivo confirmado, las entregas y el saldo que queda pendiente."
+    },
+    {
+      "id": "report",
+      "text": "Desde un Principal iniciado o finalizado, abre Reportar cobro. El monto debe estar dentro del saldo cobrable."
+    },
+    {
+      "id": "pending",
+      "text": "Revisa el método y el importe antes de seleccionar Reportar pago. Administración debe confirmarlo."
+    },
+    {
+      "id": "cash",
+      "text": "En Mi caja, consulta el efectivo recaudado, lo entregado y el saldo por entregar. Un reporte pendiente todavía no suma a la caja."
+    },
+    {
+      "id": "proof",
+      "text": "Para una transferencia, adjunta la foto del comprobante. Si la carga quedó pendiente, puedes retomarla desde Mi caja sin duplicar el cobro."
+    },
+    {
+      "id": "delivery",
+      "text": "Entrega el efectivo a Administración. Cuando se registre la entrega, el importe reduce tu saldo pendiente por entregar."
+    },
+    {
+      "id": "receive",
+      "text": "En el perfil de Administración, entra a Pagos y caja, abre Caja por técnico y pulsa Recibir dinero. Escribe el importe de la entrega."
+    },
+    {
+      "id": "confirm-delivery",
+      "text": "Pulsa Registrar entrega. El movimiento queda en el historial y el saldo pendiente disminuye por el importe recibido."
+    },
+    {
+      "id": "outro",
+      "text": "Ya puedes dar seguimiento a tus cobros y revisar cuánto efectivo te falta entregar."
+    }
+  ]
+}

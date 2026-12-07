@@ -52,5 +52,14 @@
     "output": "clientes-gestion-sedes-v1.mp4",
     "artifact": "documentation-video-clientes-gestion-sedes-v1",
     "metadataTitle": "Gestión de sedes · Manual de usuario"
+  },
+  "finanzas-caja-tecnicos-v1": {
+    "id": "finanzas-caja-tecnicos-v1",
+    "narration": "e2e/documentation/tech-cash.narration.json",
+    "spec": "e2e/documentation/tech-cash.docs.spec.ts",
+    "storyboard": "e2e/documentation/tech-cash.storyboard.md",
+    "output": "finanzas-caja-tecnicos-v1.mp4",
+    "artifact": "documentation-video-finanzas-caja-tecnicos-v1",
+    "metadataTitle": "Caja de técnicos · Manual de usuario"
   }
 }
