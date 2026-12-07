@@ -30,7 +30,7 @@
       "durationSeconds": 145.24,
       "validatedAt": "2026-12-07T10:39:12Z",
       "expiresAt": "2027-01-06T10:39:12Z",
-      "editorialReview": "pending",
+      "editorialReview": "verified",
       "resolution": "1920x1080",
       "codecs": "H.264 + AAC",
       "privateBackup": {
@@ -43,6 +43,12 @@
         "path": "primeros-pasos",
         "pullRequest": "https://github.com/savelasquezs/docs/pull/17",
         "status": "draft"
+      },
+      "publicMedia": {
+        "bucket": "sr-documentation-media",
+        "key": "manual/inicio-primeros-pasos/v1/inicio-primeros-pasos-v1.mp4",
+        "url": "https://pub-2559f81105d04a23a042fba8f4f13697.r2.dev/manual/inicio-primeros-pasos/v1/inicio-primeros-pasos-v1.mp4",
+        "verified": true
       }
     },
     {
@@ -94,7 +100,13 @@
       "expiresAt": "2027-01-06T11:03:06Z",
       "editorialReview": "pending",
       "resolution": "1920x1080",
-      "codecs": "H.264 + AAC"
+      "codecs": "H.264 + AAC",
+      "privateBackup": {
+        "bucket": "sr-documentation-candidates",
+        "archiveKey": "candidates/administracion-usuarios-v1/artifact.zip",
+        "archiveSha256": "dc63560370e8bafdd57b323b10fc729fdc8621755a931c8253f5939658dd8925",
+        "archiveVerified": true
+      }
     },
     {
       "order": 3,
@@ -129,7 +141,13 @@
       "expiresAt": "2027-01-06T11:15:54Z",
       "editorialReview": "pending",
       "resolution": "1920x1080",
-      "codecs": "H.264 + AAC"
+      "codecs": "H.264 + AAC",
+      "privateBackup": {
+        "bucket": "sr-documentation-candidates",
+        "archiveKey": "candidates/mip-metodos-aplicacion-v1/artifact.zip",
+        "archiveSha256": "a341c1f6279dcf13905dcdfc6393e9f7558abcb6fa2c8e964806cb9d6f6559db",
+        "archiveVerified": true
+      }
     },
     {
       "order": 4,
@@ -166,7 +184,13 @@
       "expiresAt": "2027-01-06T12:25:51Z",
       "editorialReview": "pending",
       "resolution": "1920x1080",
-      "codecs": "H.264 + AAC"
+      "codecs": "H.264 + AAC",
+      "privateBackup": {
+        "bucket": "sr-documentation-candidates",
+        "archiveKey": "candidates/areas-plantillas-v1/artifact.zip",
+        "archiveSha256": "77b68e685566f12a01fb97e0df7457ee1d04ab44f3fffa5a081a85249bd533b1",
+        "archiveVerified": true
+      }
     },
     {
       "order": 5,
