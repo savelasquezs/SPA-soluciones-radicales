@@ -775,7 +775,30 @@
       "artifactId": 16066903391,
       "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47835424630/artifacts/16066903391",
       "artifactSha256": "df82736183f9a56151bb2591b1a4f6a6ef41278d4a3046a182a3b8e9e349f7db",
-      "editorialReview": "pending"
+      "editorialReview": "verified",
+      "privateBackup": {
+        "bucket": "sr-documentation-candidates",
+        "archiveKey": "candidates/tecnico-hallazgos-v1/artifact.zip",
+        "archiveSha256": "df82736183f9a56151bb2591b1a4f6a6ef41278d4a3046a182a3b8e9e349f7db",
+        "archiveVerified": true,
+        "additionalVerified": [
+          "subtitles.srt",
+          "narration.json",
+          "validation.json"
+        ]
+      },
+      "publicMedia": {
+        "bucket": "sr-documentation-media",
+        "verified": true,
+        "key": "manual/tecnico-hallazgos/v1/tecnico-hallazgos-v1.mp4",
+        "url": "https://pub-2559f81105d04a23a042fba8f4f13697.r2.dev/manual/tecnico-hallazgos/v1/tecnico-hallazgos-v1.mp4"
+      },
+      "mintlify": {
+        "path": "operacion/hallazgos",
+        "status": "merged_pending_deploy",
+        "pullRequest": "https://github.com/savelasquezs/docs/pull/31",
+        "commit": "653ea62326a2c007e5abdcdcf84a9728762058a3"
+      }
     },
     {
       "order": 15,
