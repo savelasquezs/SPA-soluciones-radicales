@@ -248,6 +248,12 @@
         "verified": true,
         "key": "manual/areas-plantillas/v1/areas-plantillas-v1.mp4",
         "url": "https://pub-2559f81105d04a23a042fba8f4f13697.r2.dev/manual/areas-plantillas/v1/areas-plantillas-v1.mp4"
+      },
+      "mintlify": {
+        "path": "configuracion/areas-plantillas",
+        "status": "merged_pending_deploy",
+        "pullRequest": "https://github.com/savelasquezs/docs/pull/20",
+        "commit": "76f539fa6349af4b88243c69aed6063c546bcbb5"
       }
     },
     {
@@ -292,7 +298,18 @@
           "final.mp4"
         ]
       },
-      "editorialNotes": "Se restauró el subtítulo de Crear vehículo al cerrarse el formulario. El certificado es sintético, mostrado en la interfaz de la aplicación."
+      "editorialNotes": "Se restauró el subtítulo de Crear vehículo al cerrarse el formulario. El certificado es sintético, mostrado en la interfaz de la aplicación.",
+      "publicMedia": {
+        "verified": true,
+        "key": "manual/clientes-gestion-vehiculos/v1/clientes-gestion-vehiculos-v1.mp4",
+        "url": "https://pub-2559f81105d04a23a042fba8f4f13697.r2.dev/manual/clientes-gestion-vehiculos/v1/clientes-gestion-vehiculos-v1.mp4"
+      },
+      "mintlify": {
+        "path": "gestion/vehiculos",
+        "status": "merged_pending_deploy",
+        "pullRequest": "https://github.com/savelasquezs/docs/pull/21",
+        "commit": "a76f0acf0d13a5c1235676e6f987fe58dcec97b4"
+      }
     },
     {
       "order": 6,
@@ -320,7 +337,7 @@
       "artifactSha256": "c2cb5c7932f240fa4d5c1ad2ba0f7d7e920b415c4b9966258c65feeb4b889c82",
       "expiresAt": "2027-01-06T13:11:34Z",
       "durationSeconds": 71.4,
-      "editorialReview": "pending",
+      "editorialReview": "verified",
       "resolution": "1920x1080",
       "codecs": "H.264 + AAC",
       "note": "GitHub Actions superó la validación. ZIP cotejado por SHA-256. Incluye timeline y audios.",
@@ -328,7 +345,18 @@
         "bucket": "sr-documentation-candidates",
         "archiveKey": "candidates/integraciones-google-v1/artifact.zip",
         "archiveSha256": "c2cb5c7932f240fa4d5c1ad2ba0f7d7e920b415c4b9966258c65feeb4b889c82",
-        "archiveVerified": true
+        "archiveVerified": true,
+        "additionalVerified": [
+          "subtitles.srt",
+          "narration.json",
+          "validation.json"
+        ]
+      },
+      "editorialNotes": "Se verificaron los estados, el botón de reautorización y el formulario. No se usó una cuenta real ni se envió correo desde la grabación.",
+      "publicMedia": {
+        "verified": true,
+        "key": "manual/integraciones-google/v1/integraciones-google-v1.mp4",
+        "url": "https://pub-2559f81105d04a23a042fba8f4f13697.r2.dev/manual/integraciones-google/v1/integraciones-google-v1.mp4"
       }
     },
     {
