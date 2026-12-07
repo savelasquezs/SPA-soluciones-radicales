@@ -983,7 +983,7 @@
       "id": "finanzas-pagos-cartera-v1",
       "title": "Pagos y cartera",
       "scope": "Crédito, anticipos, abonos, saldos, confirmaciones y anulaciones",
-      "status": "recording",
+      "status": "candidate_validated",
       "branch": "video/finanzas-pagos-cartera-v1",
       "commit": "009af3a9cfc6209a0d29f3fca6c12dede8b91914",
       "runId": 47839536504,
@@ -995,14 +995,34 @@
           "e2e/fixtures/finance.ts",
           "Playwright verificó cartera, crédito, abono, anticipo y anulaciones con datos ficticios."
         ]
-      }
+      },
+      "durationSeconds": 77.8,
+      "codecs": "H.264 + AAC",
+      "resolution": "1920x1080",
+      "expiresAt": "2027-01-06T14:18:14Z",
+      "artifactId": 16068512457,
+      "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47839536504/artifacts/16068512457",
+      "artifactSha256": "171d99284f5dde9cf39f7fa8fad1fdca2ccd9b93d78d7ae03cde74f5d1f0e691",
+      "editorialReview": "pending"
     },
     {
       "order": 20,
       "id": "finanzas-caja-tecnicos-v1",
       "title": "Caja de técnicos",
       "scope": "Reportes, comprobantes, entregas y saldo",
-      "status": "pending_audit"
+      "status": "recording",
+      "branch": "video/finanzas-caja-tecnicos-v1",
+      "commit": "fb6febcb771263cdd508a895dcdb542bb37ff0c8",
+      "runId": 47840361399,
+      "runUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47840361399",
+      "audit": {
+        "base": "8c373915b3d90de76aaa397bc5b0f047fc9245ca",
+        "evidence": [
+          "docs/product/payments-cash-receivables.md",
+          "e2e/fixtures/finance.ts",
+          "Playwright verificó reporte de cobro, carga ficticia de comprobante, saldo de Mi caja y entrega parcial registrada desde Administración con movimiento y saldo actualizados."
+        ]
+      }
     },
     {
       "order": 21,
