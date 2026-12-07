@@ -531,7 +531,7 @@
       "id": "sedes-seguimiento-v1",
       "title": "Seguimiento de sedes",
       "scope": "Consulta de puestos, hallazgos, evidencias e históricos",
-      "status": "recording",
+      "status": "candidate_validated",
       "branch": "video/sedes-seguimiento-v1",
       "commit": "ac91c68fd80320a0b70a4aaf8e5e1482c575889b",
       "runId": 47831375822,
@@ -544,7 +544,16 @@
           "e2e/site-insights.spec.ts",
           "Playwright pasó la consulta de puesto, fotos, hallazgo e historial"
         ]
-      }
+      },
+      "artifactId": 16065146517,
+      "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47831375822/artifacts/16065146517",
+      "artifactSha256": "6b87cc43c101ecacaf9f755963e4f3080100df455c6e1a446378eb0c34ec641b",
+      "expiresAt": "2027-01-06T13:34:50Z",
+      "durationSeconds": 68.64,
+      "resolution": "1920x1080",
+      "codecs": "H.264 + AAC",
+      "note": "GitHub Actions y FFprobe validaron el candidato. ZIP cotejado por SHA-256. Grabado sobre develop 1633280, anterior a la integración de #127.",
+      "editorialReview": "pending"
     },
     {
       "order": 11,
