@@ -39,6 +39,25 @@ beforeEach(() => {
 })
 
 describe('reporte de cobro técnico', () => {
+  it('distinguishes a balance that could not be loaded from a confirmed zero balance', async () => {
+    mocked.balance.mockRejectedValueOnce(new Error('Unexpected technician endpoint')).mockResolvedValueOnce({ disponible: 0, estado: 'FINALIZADO' })
+    const wrapper = mount(TechnicianPaymentDialog, {
+      props: { open: true, serviceId: 'service-id' },
+      global: { stubs: { BaseDialog: DialogStub } },
+    })
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toBe('No se pudo consultar el saldo del servicio.')
+    expect(wrapper.text()).not.toContain('Saldo aún cobrable')
+    expect(wrapper.find('#technician-payment-form').exists()).toBe(false)
+    await wrapper.findAll('button').find(button => button.text() === 'Reintentar consulta')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('El servicio no tiene saldos disponibles para reportar.')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.find('#technician-payment-form').exists()).toBe(false)
+    expect(mocked.report).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('utiliza la misma captura de fotografías y reintenta la subida sin cobrar dos veces', async () => {
     mocked.upload.mockRejectedValueOnce(new Error('R2 no respondió')).mockResolvedValueOnce(undefined)
     const wrapper = mount(TechnicianPaymentDialog, {

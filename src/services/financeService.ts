@@ -19,7 +19,8 @@ export const registerCashDelivery=(input:{requestId:string;tecnicoId:string;mont
 export const annulCashDelivery=(id:string,motivo:string)=>
   apiRequest<{ok:boolean}>(`${root}/deliveries/${id}/void`,post({motivo}))
 export const myCashBalance=()=>apiRequest<{balance:TecnicoCaja;pagos:Pago[]}>(`${root}/me`)
-export const getTechnicianServiceBalance=(serviceId:string)=>apiRequest<{disponible:number;estado:string}>(`${root}/technician/services/${serviceId}/balance`)
+export const getTechnicianServiceBalance=(serviceId:string,signal?:AbortSignal)=>
+  apiRequest<{disponible:number;estado:string}>(`${root}/technician/services/${serviceId}/balance`,{signal})
 export const reportTechnicianPayment=(serviceId:string,requestId:string,monto:number,metodo:MetodoPago,observacion:string)=>
   apiRequest<Pago>(`${root}/technician/services/${serviceId}/payments`,post({requestId,monto,metodo,observacion}))
 export async function uploadPaymentProof(paymentId:string,original:File):Promise<void> {

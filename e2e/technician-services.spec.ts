@@ -758,6 +758,43 @@ test('closure notes and signatures survive offline reload and synchronize togeth
 })
 
 
+test('a technician can retry an unavailable balance and report a partial cash payment from closure', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await setup(page, false, false, 'FINALIZADO')
+  const finance = `**/api/finance/technician/services/${ids.service}`
+  let balanceAttempts = 0
+  let available = 150_000
+  const reports: Array<{ monto: number; metodo: string }> = []
+  await page.route(finance + '/balance', route => {
+    balanceAttempts++
+    if (balanceAttempts === 1) return route.fulfill({ status: 404, json: { error: 'Unexpected technician endpoint' } })
+    return route.fulfill({ json: { estado: 'FINALIZADO', disponible: available } })
+  })
+  await page.route(finance + '/payments', route => {
+    const payment = route.request().postDataJSON() as { monto: number; metodo: string }
+    reports.push(payment)
+    available -= payment.monto
+    return route.fulfill({ status: 201, json: { id: uid(81), estado: 'PENDIENTE' } })
+  })
+
+  await page.goto(`/servicios/${ids.service}/trabajo/revision`)
+  await page.getByRole('button', { name: 'Reportar cobro' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Reportar cobro' })
+  await expect(dialog.getByRole('alert')).toHaveText('No se pudo consultar el saldo del servicio.')
+  await expect(dialog.getByText('Saldo aún cobrable')).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Reportar pago' })).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Reintentar consulta' }).click()
+  await expect(dialog.getByLabel('Monto (COP)')).toHaveValue('150000')
+  await dialog.getByLabel('Monto (COP)').fill('50000')
+  await dialog.getByRole('button', { name: 'Reportar pago' }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(reports).toHaveLength(1)
+  expect(reports[0]).toMatchObject({ monto: 50_000, metodo: 'EFECTIVO' })
+  await page.getByRole('button', { name: 'Reportar cobro' }).click()
+  await expect(dialog.getByLabel('Monto (COP)')).toHaveValue('100000')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+})
+
 test('técnico guarda correo offline y lo envía una sola vez al reconectar', async ({ page }) => {
   await page.setViewportSize({ width:390, height:844 })
   const api = await setup(page,false,false,'FINALIZADO')
