@@ -41,9 +41,9 @@
       "scope": "Alta, edición, roles, permisos, credencial técnica, desactivación",
       "status": "recording",
       "branch": "video/administracion-usuarios-v1",
-      "commit": "8ad6dc64cf34fbbab9c2602a53fdea1af13efb7d",
-      "runId": 47803644257,
-      "runUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47803644257",
+      "commit": "c8bb70170b107a6619b74641104d972cbf0ed18e",
+      "runId": 47804311087,
+      "runUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47804311087",
       "audit": {
         "base": "1633280e484bf22023ab662d7f37691e3e986f6f",
         "evidence": [
@@ -58,12 +58,17 @@
         ],
         "limitations": "Certificado técnico implementado; tasks.md mantiene validación real R2 pendiente. Candidato usa datos sintéticos y API interceptada; no acredita integración real ni producción."
       },
-      "note": "Segundo intento en curso tras corrección del selector de credencial. No se modificó la aplicación.",
+      "note": "Tercer intento en curso. La carga de credencial y fechas superaron el intento anterior; se comprueba el resultado durable del alta.",
       "previousRuns": [
         {
           "runId": 47802969779,
           "result": "failed",
           "reason": "Playwright confundió botón visible de archivo con input oculto; selector corregido."
+        },
+        {
+          "runId": 47803644257,
+          "result": "failed",
+          "reason": "Verificación del toast no localizado después del cierre del diálogo; sustituida por verificación de fila, rol, estado y credencial."
         }
       ]
     },
