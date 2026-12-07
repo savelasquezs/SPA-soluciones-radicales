@@ -52,5 +52,14 @@
     "output": "clientes-gestion-sedes-v1.mp4",
     "artifact": "documentation-video-clientes-gestion-sedes-v1",
     "metadataTitle": "Gestión de sedes · Manual de usuario"
+  },
+  "integraciones-google-v1": {
+    "id": "integraciones-google-v1",
+    "narration": "e2e/documentation/integrations.narration.json",
+    "spec": "e2e/documentation/integrations.docs.spec.ts",
+    "storyboard": "e2e/documentation/integrations.storyboard.md",
+    "output": "integraciones-google-v1.mp4",
+    "artifact": "documentation-video-integraciones-google-v1",
+    "metadataTitle": "Integraciones · Manual de usuario"
   }
 }

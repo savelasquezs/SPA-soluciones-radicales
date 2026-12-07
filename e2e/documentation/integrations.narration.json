@@ -1,0 +1,16 @@
+{
+  "title": "Integraciones",
+  "subtitle": "Cuenta empresarial, Gmail y Calendar",
+  "segments": [
+    {"id":"intro","text":"Aprende a comprobar el estado de la cuenta empresarial de Google y a preparar una prueba de correo."},
+    {"id":"open","text":"Con el rol Administrador, abre Configuración y selecciona Integraciones."},
+    {"id":"status","text":"Revisa el estado de la cuenta empresarial. Si la autorización venció, selecciona Volver a autorizar."},
+    {"id":"authorize","text":"Completa el consentimiento de Google con la cuenta empresarial. En esta demostración, el retorno de Google es simulado."},
+    {"id":"connected","text":"Al regresar a Integraciones, comprueba que el estado sea Conectada. Esta autorización habilita Gmail y Calendar."},
+    {"id":"calendar","text":"La agenda sincroniza sus cambios con Calendar después de guardar el servicio. Aquí puedes verificar el estado de la conexión."},
+    {"id":"recipient","text":"Para comprobar Gmail, usa un buzón de prueba que puedas revisar. Escribe su dirección en Destinatario."},
+    {"id":"message","text":"Revisa el asunto y el mensaje. Identifica el correo como una prueba para que sea fácil reconocerlo."},
+    {"id":"send","text":"Selecciona Enviar prueba y revisa el aviso. En esta grabación, el envío es simulado."},
+    {"id":"outro","text":"Ya puedes verificar la conexión de Google y preparar una prueba controlada de Gmail."}
+  ]
+}
