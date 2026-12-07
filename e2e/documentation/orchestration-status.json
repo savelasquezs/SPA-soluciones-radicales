@@ -7,7 +7,7 @@
       "id": "inicio-primeros-pasos-v1",
       "title": "Primeros pasos",
       "scope": "Acceso, roles, navegación, perfil, apariencia y resúmenes",
-      "status": "recording",
+      "status": "candidate_validated",
       "branch": "video/inicio-primeros-pasos-v1",
       "commit": "14c00d17bfe3ac213e8ebfa11959e8072fa7512c",
       "runId": 47801333060,
@@ -23,7 +23,14 @@
           "reason": "Selector de apariencia por etiqueta exacta no localizado"
         }
       ],
-      "note": "Tercera ejecución: selector nativo .theme-select select, grabación en curso."
+      "note": "Playwright 1 passed; render y validación técnica 1920×1080 H.264/AAC exitosos; artefacto subido (48.7 MB). Revisión visual y editorial pendiente; no publicado.",
+      "runUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47801333060",
+      "artifactId": 16052065971,
+      "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47801333060/artifacts/16052065971",
+      "durationSeconds": 145.24,
+      "validatedAt": "2026-12-07T10:39:12Z",
+      "expiresAt": "2027-01-06T10:39:12Z",
+      "editorialReview": "pending"
     },
     {
       "order": 2,
