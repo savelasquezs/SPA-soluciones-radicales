@@ -125,7 +125,7 @@
       "id": "areas-plantillas-v1",
       "title": "Áreas y plantillas",
       "scope": "CRUD de áreas, plantillas globales y privadas, aplicación a sedes",
-      "status": "recording",
+      "status": "candidate_validated",
       "branch": "video/areas-plantillas-v1",
       "commit": "3cc29f35003f56dfbe4bb098f1bcabc7165e9151",
       "runId": 47818872968,
@@ -147,7 +147,15 @@
         ],
         "limitations": "Funcionalidad implementada; API simulada. No prueba migración ni despliegue Neon real. No existe borrado físico de plantillas; eliminación de áreas condicionada a dependencias."
       },
-      "note": "33 escenas con narración, storyboard y prueba documental en un commit atómico. Workflow localizado; revisar resultado y corregir si falla."
+      "note": "Grabación Playwright, render y validación técnica exitosos; artefacto cargado y disponible. Revisión audiovisual/editorial pendiente; datos sintéticos, API simulada, sin publicación.",
+      "artifactId": 16060066915,
+      "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47818872968/artifacts/16060066915",
+      "durationSeconds": 175.77,
+      "validatedAt": "2026-12-07T12:25:51Z",
+      "expiresAt": "2027-01-06T12:25:51Z",
+      "editorialReview": "pending",
+      "resolution": "1920x1080",
+      "codecs": "H.264 + AAC"
     },
     {
       "order": 5,
