@@ -37,12 +37,18 @@
         "bucket": "sr-documentation-candidates",
         "archiveKey": "candidates/inicio-primeros-pasos-v1/artifact.zip",
         "archiveSha256": "f23eb848fada6284b130938fb1b5ca15f858c43b28f2c50280d29caad0f9d05e",
-        "archiveVerified": true
+        "archiveVerified": true,
+        "additionalVerified": [
+          "subtitles.srt",
+          "narration.json",
+          "validation.json"
+        ]
       },
       "mintlify": {
         "path": "primeros-pasos",
+        "status": "merged_pending_deploy",
         "pullRequest": "https://github.com/savelasquezs/docs/pull/17",
-        "status": "draft"
+        "commit": "4f021e62722189b553805d421b56f37a9e5c4975"
       },
       "publicMedia": {
         "bucket": "sr-documentation-media",
@@ -98,14 +104,30 @@
       "durationSeconds": 140.44,
       "validatedAt": "2026-12-07T11:03:06Z",
       "expiresAt": "2027-01-06T11:03:06Z",
-      "editorialReview": "pending",
+      "editorialReview": "verified",
       "resolution": "1920x1080",
       "codecs": "H.264 + AAC",
       "privateBackup": {
         "bucket": "sr-documentation-candidates",
         "archiveKey": "candidates/administracion-usuarios-v1/artifact.zip",
         "archiveSha256": "dc63560370e8bafdd57b323b10fc729fdc8621755a931c8253f5939658dd8925",
-        "archiveVerified": true
+        "archiveVerified": true,
+        "additionalVerified": [
+          "subtitles.srt",
+          "narration.json",
+          "validation.json"
+        ]
+      },
+      "publicMedia": {
+        "bucket": "sr-documentation-media",
+        "key": "manual/administracion-usuarios/v1/administracion-usuarios-v1.mp4",
+        "url": "https://pub-2559f81105d04a23a042fba8f4f13697.r2.dev/manual/administracion-usuarios/v1/administracion-usuarios-v1.mp4",
+        "verified": true
+      },
+      "mintlify": {
+        "path": "administracion/usuarios",
+        "status": "pull_request",
+        "pullRequest": "https://github.com/savelasquezs/docs/pull/18"
       }
     },
     {
@@ -219,7 +241,13 @@
       "editorialReview": "pending",
       "resolution": "1920x1080",
       "codecs": "H.264 + AAC",
-      "note": "GitHub Actions superó la grabación y la validación. ZIP verificado por SHA-256 y MP4 confirmado localmente con FFprobe. Incluye timeline y audios."
+      "note": "GitHub Actions superó la grabación y la validación. ZIP verificado por SHA-256 y MP4 confirmado localmente con FFprobe. Incluye timeline y audios.",
+      "privateBackup": {
+        "bucket": "sr-documentation-candidates",
+        "archiveKey": "candidates/clientes-gestion-vehiculos-v1/artifact.zip",
+        "archiveSha256": "e4aad31063012075c44ec492c3643ff84fc971313dfc564f1b6a537acc722807",
+        "archiveVerified": true
+      }
     },
     {
       "order": 6,
