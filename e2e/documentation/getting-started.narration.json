@@ -1,0 +1,94 @@
+{
+  "title": "Primeros pasos",
+  "subtitle": "Acceso, roles, navegación y perfil",
+  "segments": [
+    {
+      "id": "intro",
+      "text": "En este video aprenderás a ingresar a Soluciones Radicales, reconocer tu espacio de trabajo y administrar tu perfil."
+    },
+    {
+      "id": "login",
+      "text": "Ingresa con Continuar con Google. Debes usar una cuenta previamente autorizada y activa."
+    },
+    {
+      "id": "another-account",
+      "text": "Si Google tiene otra cuenta abierta, utiliza Elegir otra cuenta para seleccionar la correcta."
+    },
+    {
+      "id": "roles",
+      "text": "Después de iniciar sesión, si tienes los dos roles, elige cómo vas a trabajar. Los permisos dependen del rol activo."
+    },
+    {
+      "id": "choose-admin",
+      "text": "Selecciona Administrador para acceder al resumen general de la operación."
+    },
+    {
+      "id": "summary",
+      "text": "El Resumen administrativo reúne los indicadores de servicios, cartera, cumplimiento MIP y alertas."
+    },
+    {
+      "id": "period",
+      "text": "Puedes cambiar el período de consulta desde el selector superior."
+    },
+    {
+      "id": "navigation",
+      "text": "El menú principal agrupa Operación, Gestión y Administración. Desde aquí puedes acceder a los módulos disponibles para tu rol."
+    },
+    {
+      "id": "account-menu",
+      "text": "Abre el menú de tu cuenta desde tu nombre para consultar el perfil y las opciones de sesión."
+    },
+    {
+      "id": "appearance",
+      "text": "En Apariencia puedes elegir el tema Claro, Oscuro o el del Sistema."
+    },
+    {
+      "id": "restore-theme",
+      "text": "Tu preferencia visual se aplica inmediatamente. Puedes volver al tema Oscuro cuando quieras."
+    },
+    {
+      "id": "open-profile",
+      "text": "Selecciona Mi perfil para consultar y actualizar tus datos personales."
+    },
+    {
+      "id": "profile-data",
+      "text": "En Información personal puedes modificar tu nombre y celular. Aquí vamos a registrar un celular de demostración."
+    },
+    {
+      "id": "save-profile",
+      "text": "Presiona Guardar datos para confirmar los cambios. El sistema te informa si se guardaron correctamente."
+    },
+    {
+      "id": "profile-photo",
+      "text": "En Fotografía puedes seleccionar una nueva imagen o mantener la de tu cuenta de Google."
+    },
+    {
+      "id": "profile-google",
+      "text": "La sección Cuenta Google muestra el correo vinculado. Cambiarlo exige verificar la nueva cuenta."
+    },
+    {
+      "id": "profile-credential",
+      "text": "Si tienes el rol Técnico, también puedes administrar tu credencial técnica desde tu perfil."
+    },
+    {
+      "id": "switch-role",
+      "text": "Si tienes ambos roles, abre el menú de cuenta y selecciona Técnico para cambiar tu espacio de trabajo."
+    },
+    {
+      "id": "technician-summary",
+      "text": "Mi resumen muestra tus propios servicios e indicadores de actividad técnica. No es el resumen general de administración."
+    },
+    {
+      "id": "technician-menu",
+      "text": "En el menú del Técnico encontrarás Agenda, Mis servicios y Mi caja, según los permisos de ese rol."
+    },
+    {
+      "id": "session-options",
+      "text": "Cuando necesites usar otro usuario, selecciona Cambiar cuenta. Al terminar tu trabajo, utiliza Cerrar sesión."
+    },
+    {
+      "id": "outro",
+      "text": "Ahora sabes cómo ingresar, elegir tu rol, consultar tu resumen y mantener tu perfil en Soluciones Radicales."
+    }
+  ]
+}

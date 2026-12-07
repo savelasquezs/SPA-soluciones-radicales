@@ -52,5 +52,14 @@
     "output": "clientes-gestion-sedes-v1.mp4",
     "artifact": "documentation-video-clientes-gestion-sedes-v1",
     "metadataTitle": "Gestión de sedes · Manual de usuario"
+  },
+  "inicio-primeros-pasos-v1": {
+    "id": "inicio-primeros-pasos-v1",
+    "narration": "e2e/documentation/getting-started.narration.json",
+    "spec": "e2e/documentation/getting-started.docs.spec.ts",
+    "storyboard": "e2e/documentation/getting-started.storyboard.md",
+    "output": "inicio-primeros-pasos-v1.mp4",
+    "artifact": "documentation-video-inicio-primeros-pasos-v1",
+    "metadataTitle": "Primeros pasos · Manual de usuario"
   }
 }
