@@ -158,7 +158,7 @@ Al trabajar sin conexión, la nueva Área y sus respuestas se conservan en el pa
 
 Un Puesto de monitoreo es una identidad permanente de una Sede y un Área. El modelo funcional aprobado separa el puesto de sus componentes: puede contener una Trampa, un Producto de cebo o ambos. La creación/asignación del Producto al puesto se implementará en la siguiente entrega de este mismo flujo; no se vuelve a capturar como texto libre durante la revisión.
 
-En la revisión actual, la Trampa concentra estado observado y evidencias de plagas. Una plaga no seleccionada equivale a cero/no evidenciada; solo se persisten cantidades positivas. La fotografía del puesto está siempre disponible y sigue siendo obligatoria cuando una Trampa cambia desde su estado congelado a Dañada o Fuera de uso.
+En la revisión actual, la Trampa concentra estado observado y evidencias de plagas. Cada plaga aplicable tiene un campo de cantidad. Su nombre sube al enfocar el campo y permanece arriba mientras haya un valor. Un campo vacío o con cero indica que no hubo captura; solo se persisten cantidades positivas. La fotografía del puesto está siempre disponible y sigue siendo obligatoria cuando una Trampa cambia desde su estado congelado a Dañada o Fuera de uso.
 
 Cuando el puesto tenga un Producto de cebo asociado desde el catálogo, su revisión mostrará únicamente la información operativa que corresponda, principalmente el consumo. Producto y antídoto proceden del catálogo/snapshot y no se solicitan manualmente al Técnico.
 
