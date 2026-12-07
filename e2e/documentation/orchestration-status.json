@@ -39,7 +39,26 @@
       "id": "administracion-usuarios-v1",
       "title": "Gestión de usuarios",
       "scope": "Alta, edición, roles, permisos, credencial técnica, desactivación",
-      "status": "pending"
+      "status": "recording",
+      "branch": "video/administracion-usuarios-v1",
+      "commit": "7a8c4b1ed3bfdc69e0342a6584bd558eac908748",
+      "runId": 47802969779,
+      "runUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47802969779",
+      "audit": {
+        "base": "1633280e484bf22023ab662d7f37691e3e986f6f",
+        "evidence": [
+          "src/views/UsersView.vue",
+          "src/services/usersService.ts",
+          "src/services/filesService.ts",
+          "src/helpers/users.ts",
+          "src/__tests__/UsersView.spec.ts",
+          "e2e/app.spec.ts",
+          "functions/api/index.spec.ts",
+          "docs/product/user-profile.md"
+        ],
+        "limitations": "Certificado técnico implementado; tasks.md mantiene validación real R2 pendiente. Candidato usa datos sintéticos y API interceptada; no acredita integración real ni producción."
+      },
+      "note": "Fuentes de 23 escenas creadas en un solo commit. No se modificó la aplicación."
     },
     {
       "order": 3,
