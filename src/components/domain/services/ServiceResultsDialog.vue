@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ExternalLink, FileText, Images } from 'lucide-vue-next'
 import BaseDialog from '@/components/base/BaseDialog.vue'
 import EvidenceLightbox from '@/components/base/EvidenceLightbox.vue'
-import { reportEvidence } from '@/helpers/serviceReport'
+import { reportEvidence, reportFindings } from '@/helpers/serviceReport'
+import { findingLabel, findingReviewLabel, findingTone } from '@/helpers/siteInsights'
 import { useEvidenceGallery } from '@/composables/useEvidenceGallery'
 import type { EvidenceReference } from '@/types/siteInsights'
 import BaseButton from '@/components/base/BaseButton.vue'
 import LoadingSkeleton from '@/components/base/LoadingSkeleton.vue'
 import StatusPanel from '@/components/base/StatusPanel.vue'
+import StatusBadge from '@/components/base/StatusBadge.vue'
 import { fetchServiceResults, serviceEvidenceUrl } from '@/services/serviceResultsService'
-import type { ServiceResultsResponse } from '@/types/serviceResults'
+import type { ServiceCriterionResult, ServiceResultsResponse } from '@/types/serviceResults'
 
 const props=defineProps<{serviceId:string;solicitud:string}>()
 const emit=defineEmits<{close:[]}>()
@@ -24,10 +26,7 @@ const tabs=[
   {id:'puestos',label:'Puestos de monitoreo'}, {id:'detalles',label:'Detalles'},
 ] as const
 const areas=computed(()=>current.value?.data.areas??[])
-const findings=computed(()=>areas.value.flatMap(a=>a.hallazgos.map(h=>({...h,area:a.nombre}))).sort((a,b)=>{
-  const priority=(f:{estado:string;anterior:boolean})=>f.estado==='CERRADO'?2:f.anterior?0:1
-  return priority(a)-priority(b)||a.fechaApertura.localeCompare(b.fechaApertura)
-}))
+const findings=computed(()=>reportFindings(areas.value))
 const points=computed(()=>areas.value.flatMap(a=>a.puntos.map(p=>({...p,area:a.nombre}))))
 const evaluation:Record<string,string>={C:'Cumple',CP:'Parcial',NC:'No cumple',NA:'No aplica'}
 const fmt=(date:string)=>new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(date))
@@ -54,6 +53,17 @@ function openEvidence(path: string): void {
   }))
   gallery.show(collection, collection.findIndex(item => item.recordId === path))
 }
+function linkedFinding(areaId: string, criterion: ServiceCriterionResult): number {
+  return findings.value.findIndex(finding => finding.areaId === areaId && (
+    (criterion.id && finding.evaluacionAperturaId === criterion.id) ||
+    (criterion.criterioId && finding.criterioId === criterion.criterioId)
+  ))
+}
+async function openFinding(index: number): Promise<void> {
+  tab.value = 'hallazgos'
+  await nextTick()
+  document.getElementById(`result-finding-${index}`)?.focus()
+}
 function certificates():void{
   emit('close')
   void router.push({name:'certificates',query:{tab:'generate',serviceId:props.serviceId}})
@@ -75,11 +85,12 @@ function certificates():void{
               <p class="muted">No fue posible acceder. {{ area.motivo }}</p>
               <div class="photos"><button v-for="(path,index) in area.fotos" :key="path" @click="openEvidence(path)">Ver evidencia {{ index+1 }}</button></div>
             </template>
-            <table v-else class="results-table">
+            <table v-else class="results-table criteria-results">
               <thead><tr><th>Criterio</th><th>Evaluación</th><th>Observaciones / Evidencias</th></tr></thead>
               <tbody><tr v-for="(criterion,index) in area.criterios" :key="index">
-                <td data-label="Criterio">{{ criterion.nombre }}<small v-if="area.hallazgos.some(finding => finding.criterioId === criterion.criterioId)">Con hallazgos relacionados</small></td><td data-label="Evaluación">{{ evaluation[criterion.evaluacion??'']??'—' }}</td>
-                <td data-label="Observación y evidencias"><span>{{ criterion.observacion||'—' }}</span><div v-if="criterion.fotos.length" class="photos"><button v-for="(path,i) in criterion.fotos" :key="path" @click="openEvidence(path)">Foto {{ i+1 }}</button></div></td>
+                <td data-label="Criterio">{{ criterion.nombre }}</td><td data-label="Evaluación">{{ evaluation[criterion.evaluacion??'']??'—' }}</td>
+                <td data-label="Observación y evidencias"><span v-if="criterion.observacion">{{ criterion.observacion }}</span><div class="photos"><button v-for="(path,i) in criterion.fotos" :key="path" @click="openEvidence(path)">Foto {{ i+1 }}</button>
+                  <button v-if="linkedFinding(area.id,criterion)>=0" @click="openFinding(linkedFinding(area.id,criterion))">Ver hallazgo de {{ criterion.nombre }}</button></div></td>
               </tr></tbody>
             </table>
           </section>
@@ -87,17 +98,17 @@ function certificates():void{
       </div>
       <div v-else-if="tab==='hallazgos'" class="results-content">
         <p v-if="!findings.length" class="muted">No había hallazgos pendientes ni se registraron nuevos o cierres.</p>
-        <section v-for="(finding,index) in findings" :key="index" class="result-section">
-          <div class="section-title"><h3>{{ finding.area }}</h3><small>{{ finding.estado === 'CERRADO' ? 'Solucionado' : finding.anterior ? 'Pendiente anterior' : 'Nuevo · Pendiente' }}</small></div>
+        <section v-for="(finding,index) in findings" :id="`result-finding-${index}`" :key="index" class="result-section" tabindex="-1">
+          <div class="section-title"><h3>{{ finding.area }}</h3><StatusBadge :tone="findingTone(finding.estado)">{{ findingLabel(finding.estado) }}</StatusBadge><small v-if="finding.anterior">Visita anterior</small></div>
           <p v-if="finding.criterioNombre" class="muted">{{ finding.criterioNombre }}</p><p>{{ finding.descripcion }}</p>
-          <p class="muted">Acción correctiva: {{ finding.recomendacion }}</p>
+          <p v-if="finding.recomendacion" class="muted">Acción recomendada · {{ finding.recomendacion }}</p>
           <p class="muted">Responsable: {{ finding.responsable }}</p>
           <p class="muted">Apertura: {{ fmt(finding.fechaApertura) }} · {{ finding.solicitudApertura }}<span v-if="finding.anterior"> · {{ finding.visitasDesdeApertura }} visitas</span></p>
           <div class="photos"><button v-for="(path,i) in finding.fotos" :key="path" @click="openEvidence(path)">Foto inicial {{ i+1 }}</button></div>
           <div v-if="finding.seguimientos.length" class="result-section">
             <strong>Historial</strong>
             <div v-for="(review,i) in finding.seguimientos" :key="i">
-              <p class="muted">{{ fmt(review.fecha) }} · {{ review.solicitud }} · {{ review.resultado === 'SIN_CAMBIOS' ? 'Sigue pendiente' : review.resultado === 'CERRADO' ? 'Solucionado' : 'En proceso' }}</p>
+              <p class="muted">{{ fmt(review.fecha) }} · {{ review.solicitud }} · {{ findingReviewLabel(review.resultado) }}</p>
               <p v-if="review.observacion">{{ review.observacion }}</p>
               <div class="photos"><button v-for="(path,j) in review.fotos" :key="path" @click="openEvidence(path)">Foto seguimiento {{ j+1 }}</button></div>
             </div>
@@ -109,7 +120,7 @@ function certificates():void{
         <table v-else class="results-table">
           <thead><tr><th>Área / Puesto</th><th>Estado</th><th>Capturas</th><th>Evidencia</th></tr></thead>
           <tbody><tr v-for="(point,index) in points" :key="index">
-            <td><strong>{{ point.numero }} · {{ point.tipo }}</strong><small>{{ point.area }} · {{ point.ubicacion }}</small></td>
+            <td><strong>{{ point.numero }} · {{ point.tipo }}</strong><small>{{ point.area }}<template v-if="point.ubicacion"> · {{ point.ubicacion }}</template></small></td>
             <td>{{ point.estado||'—' }}</td>
             <td>{{ point.capturas.length?point.capturas.map(c=>c.plagaNombreSnapshot+': '+c.cantidad).join(', '):'Sin capturas' }}<small v-if="point.observaciones">{{ point.observaciones }}</small></td>
             <td><button v-if="point.foto" class="photo-action" @click="openEvidence(point.foto)">Ver foto</button><span v-else class="muted">—</span></td>
@@ -117,6 +128,10 @@ function certificates():void{
         </table>
       </div>
       <div v-else class="results-content">
+        <section v-if="current.data.closureNotes?.length" class="result-section">
+          <h3>Observaciones y recomendaciones</h3>
+          <ul class="closure-note-list"><li v-for="(note,index) in current.data.closureNotes" :key="index">{{ note }}</li></ul>
+        </section>
         <section class="result-section">
           <h3>Ejecución</h3>
           <div class="details-grid">
@@ -148,6 +163,7 @@ function certificates():void{
 .result-section{display:grid;gap:.5rem}
 .result-section h3{margin:0;font-size:.92rem;font-weight:600}
 .result-section p{margin:0;font-size:.82rem;overflow-wrap:anywhere}
+.closure-note-list{display:grid;gap:.35rem;margin:0;padding-inline-start:1.25rem;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.82rem}
 .section-title{display:flex;align-items:baseline;gap:.5rem}
 .section-title small,.muted,.details-grid small,.document-title small{color:var(--text-secondary);font-size:.76rem}
 .results-table{width:100%;border-collapse:collapse;font-size:.81rem;text-align:left}

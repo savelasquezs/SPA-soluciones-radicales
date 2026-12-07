@@ -16,7 +16,8 @@ export async function listMonitoringPoints(client: PoolClient, siteId: string, q
   await assertSite(client, siteId)
   const { rows } = await client.query<{ items: MonitoringPoint[]; total: number; areas: SiteCollection<MonitoringPoint>['areas']; traps: SiteCollection<MonitoringPoint>['traps'] }>(`
     with filtered as (
-      select d.*,a.nombre as area_name,a.activo as area_active,t.nombre as trap_name,t.clasificacion
+      select d.*,a.nombre as area_name,a.activo as area_active,t.nombre as trap_name,t.clasificacion,
+        substring(upper(btrim(d.numero)) from '^(?:D-)?([0-9]+)$')::numeric as consecutive
       from public.dispositivos d join public.areas a on a.id=d.area_id and a.sede_id=d.sede_id
       left join public.trampas t on t.clave=d.tipo_dispositivo_codigo
       where d.sede_id=$1
@@ -26,7 +27,7 @@ export async function listMonitoringPoints(client: PoolClient, siteId: string, q
         and ($5::boolean is null or d.activo=$5)
         and ($6::text='' or d.tipo_dispositivo_codigo=$6)
     ), paged as (
-      select * from filtered order by activo desc,length(numero),lower(numero),id limit $7 offset $8
+      select * from filtered order by activo desc,consecutive nulls last,length(numero),lower(numero),id limit $7 offset $8
     )
     select (select count(*)::integer from filtered) as total,
       coalesce((select jsonb_agg(jsonb_build_object(
@@ -36,7 +37,7 @@ export async function listMonitoringPoints(client: PoolClient, siteId: string, q
         'lastReview',last_review.record,'inProgress',exists(
           select 1 from public.revisiones_dispositivos r join public.servicios s on s.id=r.servicio_id
           where r.dispositivo_id=d.id and s.sede_id=$1 and s.estado='EN_PROCESO'
-        )) order by d.activo desc,length(d.numero),lower(d.numero),d.id)
+        )) order by d.activo desc,d.consecutive nulls last,length(d.numero),lower(d.numero),d.id)
         from paged d left join lateral (
           select jsonb_build_object('id',s.id,'number',s.solicitud,'state',s.estado,
             'date',coalesce(s.fin_real,s.inicio_real,s.inicio_programado),'technician',u.nombre_completo) as record
@@ -97,7 +98,7 @@ export async function listSiteFindings(client: PoolClient, siteId: string, query
       select h.id,h.estado,h.fecha_apertura
       from public.hallazgos h join public.servicios s on s.id=h.servicio_apertura_id
       where h.sede_id=$1 and s.sede_id=$1 and s.estado in ('EN_PROCESO','FINALIZADO')
-        and ($2::text='' or position(lower($2) in lower(concat_ws(' ',h.descripcion,h.recomendacion_accion,h.responsable_nombre)))>0)
+        and ($2::text='' or position(lower($2) in lower(concat_ws(' ',h.descripcion,h.criterio_nombre_snapshot,h.recomendacion_accion,h.responsable_nombre)))>0)
         and ($3::uuid is null or h.area_id=$3)
         and ($4::text='' or ($4='PENDING' and h.estado in ('ABIERTO','EN_PROCESO')) or h.estado=$4)
         and ($5::date is null or h.fecha_apertura>=($5::date::timestamp at time zone 'America/Bogota'))

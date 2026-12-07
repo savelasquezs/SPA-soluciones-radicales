@@ -1,4 +1,4 @@
-import type { DeviceState, FindingState } from '@/types/technicianServices'
+import type { DeviceState, FindingReview, FindingState } from '@/types/technicianServices'
 import type { EvidenceReference, InsightFilters } from '@/types/siteInsights'
 
 export function blankInsightFilters(): InsightFilters {
@@ -15,6 +15,9 @@ export function conditionTone(state: DeviceState): 'success' | 'danger' | 'neutr
 }
 export function findingLabel(state: FindingState): string {
   return { ABIERTO: 'Abierto', EN_PROCESO: 'En proceso', CERRADO: 'Cerrado' }[state]
+}
+export function findingReviewLabel(result: FindingReview): string {
+  return { SIN_CAMBIOS: 'Sigue igual', EN_PROCESO: 'En proceso', CERRADO: 'Resuelto' }[result]
 }
 export function findingTone(state: FindingState): 'warning' | 'info' | 'success' {
   return state === 'CERRADO' ? 'success' : state === 'EN_PROCESO' ? 'info' : 'warning'

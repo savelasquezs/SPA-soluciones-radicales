@@ -8,8 +8,12 @@ const serviceId = '10000000-0000-4000-8000-000000000008'
 const areaId = '10000000-0000-4000-8000-000000000009'
 const now = '2026-10-09T14:00:00.000Z'
 const certificateId = '10000000-0000-4000-8000-000000000014'
+const evaluationId = '10000000-0000-4000-8000-000000000015'
+const criterioId = '10000000-0000-4000-8000-000000000016'
 const publicToken = 'a'.repeat(43)
 const photo = (value: string) => 'services/' + serviceId + '/' + value
+const sharedPhoto = photo('criteria/' + evaluationId + '/evidence/residuos.png')
+const closureNote = 'Coordinar el retiro de residuos con el responsable de la sede.'
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jLZsAAAAASUVORK5CYII=', 'base64')
 const result: ServiceResultsData = {
   id:serviceId, solicitud:'SR-00000008', cliente:'Empresa de prueba', nit:'900000001',
@@ -17,9 +21,10 @@ const result: ServiceResultsData = {
   firmanteCliente:'Camila Cliente', firmaTecnico:photo('signatures/technician/tech.png'),
   firmaCliente:photo('signatures/client/client.png'),
   inicioProgramado:now,inicioReal:now,finReal:'2026-10-09T15:00:00.000Z',
+  closureNotes:[closureNote],
   productos:[{nombre:'Producto A',principio:'Ingrediente A',registro:'Registro 1',lote:'L-1',dosis:'5 mL/L',metodos:'Aspersión',fichaTecnicaDisponible:true}],
   areas:[{id:areaId,nombre:'Cocina',sinAcceso:false,motivo:null,fotos:[],
-    criterios:[{nombre:'Control de residuos',evaluacion:'CP',observacion:'Mejorar disposición',fotos:[photo('criteria/e1/evidence.png')]}],
+    criterios:[{id:evaluationId,criterioId,nombre:'Control de residuos',evaluacion:'CP',observacion:'Mejorar disposición',fotos:[sharedPhoto]}],
     puntos:[
       {numero:'01',ubicacion:'Acceso',tipo:'Lámpara UV',estado:'BUENO',capturas:[{plagaNombreSnapshot:'Moscas',cantidad:2}],observaciones:'Correcto',foto:photo('devices/d1/review/image.png')},
       {numero:'02',ubicacion:'Bodega',tipo:'Trampa adhesiva',estado:'ACTIVO',capturas:[],observaciones:null,foto:null},
@@ -28,7 +33,15 @@ const result: ServiceResultsData = {
       fotos:[photo('findings/f1/opening/image.png')],fechaApertura:'2026-09-23T15:00:00.000Z',solicitudApertura:'SR-00000007',
       anterior:true,visitasDesdeApertura:2,
       seguimientos:[{solicitud:'SR-00000008',fecha:'2026-10-09T15:00:00.000Z',
-        resultado:'SIN_CAMBIOS',observacion:'Continúa pendiente de sellado',fotos:[]}]}],
+        resultado:'SIN_CAMBIOS',observacion:'Continúa pendiente de sellado',fotos:[]}]},
+    {criterioId,criterioNombre:'Control de residuos',evaluacionAperturaId:evaluationId,
+      descripcion:'Mejorar disposición',recomendacion:'Revisar en la próxima visita.',estado:'ABIERTO',responsable:'Cliente',
+      fotos:[sharedPhoto],fechaApertura:now,solicitudApertura:'SR-00000008',anterior:false,visitasDesdeApertura:1,seguimientos:[]},
+    {descripcion:'Rejilla pendiente de cambio',recomendacion:'Cambiar la rejilla.',estado:'EN_PROCESO',responsable:'Mantenimiento',
+      fotos:[],fechaApertura:'2026-09-22T15:00:00.000Z',solicitudApertura:'SR-00000006',
+      anterior:true,visitasDesdeApertura:3,seguimientos:[{solicitud:'SR-00000008',fecha:'2026-10-09T15:00:00.000Z',
+        resultado:'EN_PROCESO',observacion:'Repuesto solicitado.',fotos:[]}]},
+    ],
   }],
   historico:[
     {solicitud:'SR-00000006',fecha:'2026-09-09T15:00:00.000Z',cumplimiento:60,capturas:5,
@@ -98,6 +111,7 @@ async function setup(page: Page, role: 'ADMINISTRADOR' | 'TECNICO', expiredSigna
     if (url.pathname === '/api/admin/services/workspace') return route.fulfill({json:{sedes:[],tecnicos:[],productos:[]}})
     if (url.pathname === '/api/admin/services/pending-count') return route.fulfill({json:{count:0}})
     if (url.pathname === '/api/admin/services') return route.fulfill({json:{items:[service()],total:1,page:1,pageSize:25,pendingCount:0}})
+    if (url.pathname === '/api/admin/services/' + serviceId) return route.fulfill({json:{...service(),closureNotes:result.closureNotes}})
     if (url.pathname === '/api/admin/services/' + serviceId + '/report-sharing' && route.request().method()==='GET') return route.fulfill({json:{registeredEmails:['sede@example.test','cliente@example.test'],certificates:[{id:certificateId,type:'ESTABLECIMIENTO',label:'Establecimiento',expiresOn:'2027-10-09'}],activeLinks:0,lastSharedAt:null,gmailConnected:true}})
     if (url.pathname === '/api/admin/services/' + serviceId + '/report-sharing/send') { requests.push(route.request().postDataJSON()); return route.fulfill({json:{sent:true,linkExpiresAt:'2027-01-09T00:00:00Z',attachmentCount:1}}) }
     if (url.pathname === '/api/admin/services/' + serviceId + '/report-sharing/revoke') return route.fulfill({json:{revoked:1}})
@@ -141,6 +155,40 @@ test('Historial ofrece informe solo administrativo y A4 con fotografías y ambas
   await expect(page.locator('body')).toHaveAttribute('data-report-printed','true')
   await expect(page.getByText('Vista administrativa · Sin compartir')).toBeVisible()
   await expect(page.getByText('QR')).toHaveCount(0)
+})
+
+test('el informe y los resultados administrativos conservan las notas y enlazan el hallazgo a su criterio', async ({page}) => {
+  await setup(page, 'ADMINISTRADOR')
+  await page.setViewportSize({width:390,height:844})
+  await page.goto('/servicios/' + serviceId)
+  await expect(page.getByRole('heading',{name:'Observaciones y recomendaciones del cierre'})).toBeVisible()
+  await expect(page.getByText(closureNote,{exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'Ver resultados'}).click()
+  const results = page.getByRole('dialog',{name:/Resultados/})
+  await results.getByRole('button',{name:'Ver hallazgo de Control de residuos'}).click()
+  await expect(results.getByRole('tab',{name:'Hallazgos'})).toHaveAttribute('aria-selected','true')
+  await expect(results.locator('.result-section:focus')).toContainText('Mejorar disposición')
+  await results.getByRole('tab',{name:'Detalles'}).click()
+  await expect(results.getByText(closureNote,{exact:true})).toBeVisible()
+
+  await page.goto('/servicios/' + serviceId + '/informe')
+  await expect(page.getByText('Mejorar disposición',{exact:true})).toHaveCount(1)
+  const findingLink = page.getByRole('link',{name:'Ver hallazgo del criterio'})
+  await expect(findingLink).toBeVisible()
+  const linked = page.locator(await findingLink.getAttribute('href') ?? '#missing')
+  await expect(linked).toContainText('Mejorar disposición')
+  await expect(linked.getByRole('img',{name:'Apertura · SR-00000008 · Foto 1'})).toBeVisible()
+  await expect(page.locator('.report-finding').filter({hasText:'Rejilla pendiente de cambio'}).locator('.report-finding__badge')).toHaveText('En proceso')
+  await expect(page.getByText('Sigue igual',{exact:true})).toBeVisible()
+  await expect(page.getByText(closureNote,{exact:true})).toBeVisible()
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+  const publicResponse = page.waitForResponse(response => response.url().endsWith('/api/public/reports/resolve'))
+  await page.goto('/informe/consulta/'+publicToken)
+  expect(await (await publicResponse).text()).not.toContain(evaluationId)
+  await expect(page.getByRole('link',{name:'Ver hallazgo del criterio'})).toBeVisible()
+  await expect(page.getByText('Mejorar disposición',{exact:true})).toHaveCount(1)
+  await page.emulateMedia({media:'print'})
+  await expect(page.getByText(closureNote,{exact:true})).toBeVisible()
 })
 
 test('las tendencias interactivas muestran cifras y variación por mouse, teclado y toque sin alterar el A4', async ({page}) => {

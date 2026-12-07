@@ -19,7 +19,8 @@ import { claimTechnicianService, createTechnicianVehicle, saveTechnicianVehicles
 import type { DeviceState } from '../../src/types/technicianServices'
 import { getTechnicianPackage, listTechnicianHistory, listTechnicianServices } from '../../functions/api/technician-services/queries'
 import { loadServiceResultsData } from '../../functions/api/service-results/data'
-import { findSiteEvidence } from '../../functions/api/site-insights/queries'
+import { findSiteEvidence, listSiteFindings } from '../../functions/api/site-insights/queries'
+import { getService } from '../../functions/api/services/queries'
 
 const target = new URL(process.env.TEST_DATABASE_URL ?? '')
 if (process.env.CI !== 'true' || !['localhost', '127.0.0.1'].includes(target.hostname) || target.pathname !== '/sr_certificates_test') throw new Error('Ephemeral CI database required')
@@ -714,14 +715,22 @@ describe('criterion-linked findings · local PostgreSQL', () => {
       for (const device of currentArea.dispositivos) await transaction(client => saveTechnicianDeviceReview(client,value.technician,value.service,
         phone,session.lock.token,device.id,randomUUID(),0,{estadoObservado:'ACTIVO',capturas:[],consumo:'',productoQuimico:'',antidoto:'',observaciones:''},null))
     }
+    const closureNotes = ['Coordinar el ingreso con mantenimiento.']
     await transaction(client => finalizeTechnicianService(client,value.technician,value.service,phone,session.lock.token,
-      'services/synthetic-tech.png','services/synthetic-client.png','Cliente'))
+      'services/synthetic-tech.png','services/synthetic-client.png','Cliente',closureNotes))
     const retained = await pool.query("select category,expires_at > now() + interval '11 months' as protected from private.storage_retention_candidates where storage_path=$1",[path])
     expect(retained.rows).toEqual([{category:'FINDING_OPENING',protected:true}])
     const report = await transaction(client => loadServiceResultsData(client,value.service))
+    expect(report.closureNotes).toEqual(closureNotes)
+    expect((await transaction(client => getService(client,value.service))).closureNotes).toEqual(closureNotes)
     expect(report.areas.flatMap(item => item.hallazgos)).toEqual([
-      expect.objectContaining({criterioId:value.generalCriterion,criterioNombre:criterion.nombre,fotos:[path],estado:'ABIERTO'}),
-      expect.objectContaining({criterioId:value.generalCriterion,criterioNombre:criterion.nombre,fotos:[path],estado:'ABIERTO'}),
+      expect.objectContaining({criterioId:value.generalCriterion,criterioNombre:criterion.nombre,evaluacionAperturaId:criterion.id,fotos:[path],estado:'ABIERTO'}),
+      expect.objectContaining({criterioId:value.generalCriterion,criterioNombre:criterion.nombre,evaluacionAperturaId:criterion.id,fotos:[path],estado:'ABIERTO'}),
     ])
+    const { id: siteId } = (await pool.query<{id:string}>('select sede_id as id from public.servicios where id=$1',[value.service])).rows[0]!
+    const matches = await transaction(client => listSiteFindings(client,siteId,{
+      page:1,search:criterion.nombre,area:'',state:'PENDING',active:'',trap:'',from:'',to:'',
+    }))
+    expect(matches.items.map(item=>item.id).sort()).toEqual([first,second].sort())
   })
 })

@@ -49,7 +49,10 @@ export const SERVICE_SELECT = `select ${linkJson('s')} || jsonb_build_object(
 ) as record ${SERVICE_FROM}`
 
 export async function getService(client: PoolClient, id: string): Promise<AdminService> {
-  const { rows } = await client.query<{ record: AdminService }>(`${SERVICE_SELECT} where s.id=$1::uuid`, [id])
+  const { rows } = await client.query<{ record: AdminService }>(`
+    select payload.record || jsonb_build_object('closureNotes', details.observaciones_cierre) as record
+    from (${SERVICE_SELECT} where s.id=$1::uuid) payload
+    join public.servicios details on details.id=$1::uuid`, [id])
   if (!rows[0]) throw new ApiError(404, 'El servicio no está disponible.')
   return rows[0].record
 }

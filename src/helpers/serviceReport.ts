@@ -36,6 +36,13 @@ export function reportMetrics(data: ServiceResultsData) {
   }
 }
 
+export function reportFindings(areas: ServiceAreaResult[]) {
+  const priority = (finding: ServiceAreaResult['hallazgos'][number]) =>
+    finding.estado === 'CERRADO' ? 2 : finding.anterior ? 0 : 1
+  return areas.flatMap(area => area.hallazgos.map(finding => ({ ...finding, area: area.nombre, areaId: area.id })))
+    .sort((a, b) => priority(a) - priority(b) || a.fechaApertura.localeCompare(b.fechaApertura))
+}
+
 /** Keep evidence next to its technical record, and signatures in the final section. */
 export function reportEvidence(data: ServiceResultsData): ReportEvidence[] {
   const unique = new Map<string, string>()
