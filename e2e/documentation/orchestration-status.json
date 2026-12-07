@@ -635,7 +635,7 @@
       "id": "tecnico-evaluacion-mip-v1",
       "title": "Recorrido y evaluación MIP",
       "scope": "Orden, áreas, criterios, observaciones y áreas sin acceso",
-      "status": "recording",
+      "status": "candidate_validated",
       "branch": "video/tecnico-evaluacion-mip-v1",
       "commit": "1f684f557751f7a88b8676427de8207352d1897b",
       "runId": 47833844081,
@@ -648,14 +648,52 @@
           "e2e/technician-services.spec.ts",
           "Playwright comprobó orden, selector, evaluación, fotos y observación, y área sin acceso en modo local."
         ]
-      }
+      },
+      "durationSeconds": 64.44,
+      "codecs": "H.264 + AAC",
+      "resolution": "1920x1080",
+      "expiresAt": "2027-01-06T13:47:54Z",
+      "artifactId": 16064519622,
+      "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47833844081/artifacts/16064519622",
+      "artifactSha256": "2f3f350a585ff2085ce17fa114af9a14ec008fc9a5d481df88c897a575a80bbc",
+      "editorialReview": "pending"
     },
     {
       "order": 13,
       "id": "tecnico-puestos-monitoreo-v1",
       "title": "Puestos de monitoreo",
       "scope": "Alta, revisión, trampas, capturas, estados y evidencias; auditar asociación de cebos",
-      "status": "pending_audit"
+      "status": "recording",
+      "branch": "video/tecnico-puestos-monitoreo-v1",
+      "commit": "431ec01ff8757ea239c1bdbb03fa1101707439ed",
+      "runId": 47834568303,
+      "runUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47834568303",
+      "audit": {
+        "base": "8c373915b3d90de76aaa397bc5b0f047fc9245ca",
+        "evidence": [
+          "docs/product/service-execution.md:157–175",
+          "e2e/technician-services.spec.ts",
+          "Playwright verificó el alta de una trampa con numeración asignada por el servidor, cambio de estado, capturas, foto, notas y guardado local de la revisión."
+        ],
+        "subfeatures": [
+          {
+            "feature": "Asociación de Producto de cebo a un Puesto",
+            "status": "blocked_functional",
+            "evidence": [
+              "docs/product/service-execution.md:159,163,169 aplaza la asignación y describe revisión por consumo condicionado al Producto.",
+              "src/components/domain/services/TechnicianNewDeviceEditor.vue:35 envía únicamente tipo de Trampa y ubicación.",
+              "functions/api/technician-services/commands.ts:340–393 almacena la Trampa y su snapshot. La revisión en 636–705 admite los campos históricos libres y no carga un Producto asociado.",
+              "database/migrations/20261007_004_technician_device_reviews.sql mantiene la clave de Trampa."
+            ],
+            "implementationChecklist": [
+              "Persistir una asociación opcional de Producto de cebo independiente de la Trampa.",
+              "Añadir selector de catálogo y validar la relación al configurar el Puesto.",
+              "Incluir la asociación y los datos de catálogo congelados en el paquete del Servicio. Exponer el consumo cuando exista Producto asociado.",
+              "Comprobar alta, revisión, sincronización offline e históricos antes de grabar la función."
+            ]
+          }
+        ]
+      }
     },
     {
       "order": 14,
