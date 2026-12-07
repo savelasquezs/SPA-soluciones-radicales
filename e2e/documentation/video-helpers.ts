@@ -267,7 +267,11 @@ export async function pointAt(target: Locator, holdMs = 720) {
 
 export async function showOutro(page: Page) {
   await clearCaption(page)
-  await page.evaluate(() => document.getElementById('docs-demo-cursor')?.remove())
+  await page.evaluate(() => {
+    const cursor = document.getElementById('docs-demo-cursor')
+    cursor?.setAttribute('data-docs-recording-ended', '')
+    cursor?.remove()
+  })
   await page.evaluate(() => {
     document.getElementById('docs-demo-outro')?.remove()
     const outro = document.createElement('section')
