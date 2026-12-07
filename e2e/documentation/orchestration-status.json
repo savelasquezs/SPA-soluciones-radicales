@@ -906,7 +906,7 @@
       "id": "informes-tecnicos-v1",
       "title": "Informes técnicos",
       "scope": "Historial, gráficas, evidencias, PDF, QR, acceso público y envío",
-      "status": "recording",
+      "status": "candidate_validated",
       "branch": "video/informes-tecnicos-v1",
       "commit": "f5f4bc4522017fdd3155acac1fe544dee1ab06df",
       "runId": 47837989387,
@@ -918,14 +918,34 @@
           "e2e/admin-service-report.spec.ts",
           "Playwright verificó informe histórico, evidencia, tendencias, Imprimir / Guardar PDF, diálogo de envío con QR y enlace de consulta pública ficticio."
         ]
-      }
+      },
+      "durationSeconds": 65.68,
+      "codecs": "H.264 + AAC",
+      "resolution": "1920x1080",
+      "expiresAt": "2027-01-06T14:09:52Z",
+      "artifactId": 16068142134,
+      "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47837989387/artifacts/16068142134",
+      "artifactSha256": "ef3f2cd56f22af7ca5673bf672262a682b77d0e23469bbc5355d3458887f132a",
+      "editorialReview": "pending"
     },
     {
       "order": 18,
       "id": "certificados-gestion-v1",
       "title": "Gestión de certificados",
       "scope": "Plantillas Word, variables, vigencias, generación y regeneración, envío",
-      "status": "pending_audit"
+      "status": "recording",
+      "branch": "video/certificados-gestion-v1",
+      "commit": "21e54e8e4fb236a901b04c281d7d05a81dbeea8b",
+      "runId": 47838686543,
+      "runUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47838686543",
+      "audit": {
+        "base": "8c373915b3d90de76aaa397bc5b0f047fc9245ca",
+        "evidence": [
+          "docs/product/certificates.md",
+          "e2e/certificates.spec.ts",
+          "Playwright verificó plantillas, prueba PDF, generación, historial y salidas mediante respuestas simuladas."
+        ]
+      }
     },
     {
       "order": 19,
