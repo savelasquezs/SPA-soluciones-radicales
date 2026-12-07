@@ -357,6 +357,12 @@
         "verified": true,
         "key": "manual/integraciones-google/v1/integraciones-google-v1.mp4",
         "url": "https://pub-2559f81105d04a23a042fba8f4f13697.r2.dev/manual/integraciones-google/v1/integraciones-google-v1.mp4"
+      },
+      "mintlify": {
+        "path": "configuracion/integraciones",
+        "status": "merged_pending_deploy",
+        "pullRequest": "https://github.com/savelasquezs/docs/pull/22",
+        "commit": "dbee09c57dbf26e8091d5ddf17f5aa51e8b0aaca"
       }
     },
     {
