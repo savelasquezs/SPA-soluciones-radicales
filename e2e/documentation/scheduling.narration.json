@@ -1,0 +1,19 @@
+{
+  "title": "Programación de servicios",
+  "subtitle": "Servicio principal, refuerzo y visita residencial",
+  "segments": [
+    { "id": "intro", "text": "Aprende a programar una visita, asignar el equipo y revisar los productos y el valor del servicio." },
+    { "id": "open", "text": "En Servicios, selecciona Programar servicio para abrir el formulario." },
+    { "id": "site", "text": "Para un negocio, busca el cliente y elige la sede de la visita. El valor del Principal se toma de la tarifa de esa sede." },
+    { "id": "schedule", "text": "Indica la fecha y hora, revisa la duración y elige al técnico responsable." },
+    { "id": "team", "text": "Si el servicio necesita más personas, abre Colaboradores y elige a otro técnico del equipo." },
+    { "id": "reinforcement", "text": "Si la sede maneja refuerzo, el formulario propone una segunda visita tres semanas después, sin cobro. Puedes cambiar la fecha y la hora." },
+    { "id": "products", "text": "En Productos previstos, abre el selector y añade el producto del catálogo que se usará en la visita." },
+    { "id": "lot", "text": "Registra el lote y la fecha de vencimiento. La dosis y el método del producto se consultan como referencia del catálogo." },
+    { "id": "save", "text": "Revisa el resumen y selecciona Agendar servicio. El sistema guarda la visita principal y el refuerzo asociado." },
+    { "id": "residential", "text": "Para una visita residencial, busca al cliente Casa. El formulario muestra su dirección sin pedirte seleccionar una sede." },
+    { "id": "price", "text": "Ingresa el valor en pesos para esta visita. Si aparece una tarifa precargada, puedes ajustarla antes de agendar." },
+    { "id": "save-home", "text": "Revisa el responsable y selecciona Agendar servicio. Una visita residencial se programa sin refuerzo automático." },
+    { "id": "outro", "text": "Ya puedes confirmar una visita para un negocio o una casa y dejar listos el horario, el equipo y los productos previstos." }
+  ]
+}

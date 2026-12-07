@@ -52,5 +52,14 @@
     "output": "clientes-gestion-sedes-v1.mp4",
     "artifact": "documentation-video-clientes-gestion-sedes-v1",
     "metadataTitle": "Gestión de sedes · Manual de usuario"
+  },
+  "servicios-programacion-v1": {
+    "id": "servicios-programacion-v1",
+    "narration": "e2e/documentation/scheduling.narration.json",
+    "spec": "e2e/documentation/scheduling.docs.spec.ts",
+    "storyboard": "e2e/documentation/scheduling.storyboard.md",
+    "output": "servicios-programacion-v1.mp4",
+    "artifact": "documentation-video-servicios-programacion-v1",
+    "metadataTitle": "Programación de servicios · Manual de usuario"
   }
 }
