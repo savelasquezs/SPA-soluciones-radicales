@@ -39,6 +39,7 @@ export async function showIntro(page: Page, narration: NarrationContent) {
         <meta charset="utf-8" />
         <style>
           * { box-sizing: border-box; }
+          #__vue-devtools-container__ { display: none !important; }
           html, body { width: 100%; height: 100%; margin: 0; }
           body { display: grid; place-items: center; overflow: hidden; background: #0b0f14; color: #f4f7fa; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
           main { display: grid; width: min(980px, 82vw); justify-items: center; gap: 18px; text-align: center; animation: intro 560ms cubic-bezier(.22,.8,.25,1) both; }
@@ -85,6 +86,12 @@ async function keepRecordingLayer(page: Page, id: string) {
 
 export async function installRecordingUi(page: Page) {
   await page.evaluate(() => {
+    if (!document.getElementById('docs-demo-hide-devtools')) {
+      const style = document.createElement('style')
+      style.id = 'docs-demo-hide-devtools'
+      style.textContent = '#__vue-devtools-container__ { display: none !important; }'
+      document.head.appendChild(style)
+    }
     const previousCursor = document.getElementById('docs-demo-cursor')
     previousCursor?.setAttribute('data-docs-recording-ended', '')
     previousCursor?.remove()
