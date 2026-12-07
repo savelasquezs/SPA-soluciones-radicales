@@ -23,14 +23,16 @@
           "reason": "Selector de apariencia por etiqueta exacta no localizado"
         }
       ],
-      "note": "Playwright 1 passed; render y validación técnica 1920×1080 H.264/AAC exitosos; artefacto subido (48.7 MB). Revisión visual y editorial pendiente; no publicado.",
+      "note": "Playwright superado; render y validación técnica exitosos; artefacto cargado. Pendiente revisión audiovisual/editorial y aprobación expresa; no publicado.",
       "runUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47801333060",
       "artifactId": 16052065971,
       "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47801333060/artifacts/16052065971",
       "durationSeconds": 145.24,
       "validatedAt": "2026-12-07T10:39:12Z",
       "expiresAt": "2027-01-06T10:39:12Z",
-      "editorialReview": "pending"
+      "editorialReview": "pending",
+      "resolution": "1920x1080",
+      "codecs": "H.264 + AAC"
     },
     {
       "order": 2,
