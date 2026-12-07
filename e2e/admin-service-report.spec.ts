@@ -123,7 +123,11 @@ async function setup(page: Page, role: 'ADMINISTRADOR' | 'TECNICO', expiredSigna
     }
     if (url.pathname === '/api/public/reports/product-sheet') {publicHasAuthorization ||= !!route.request().headers()['authorization'];return route.fulfill({json:{url:'https://r2.example.test/ficha.pdf'}})}
     if (url.pathname === '/api/admin/services/' + serviceId + '/results/product-sheet') return route.fulfill({json:{url:'https://r2.example.test/ficha.pdf'}})
-    if (url.pathname === '/api/public/reports/media') {publicHasAuthorization ||= !!route.request().headers()['authorization'];return route.fulfill({json:{url:'https://r2.example.test/opaque.png'}})}
+    if (url.pathname === '/api/public/reports/media') {
+      publicHasAuthorization ||= !!route.request().headers()['authorization']
+      const { mediaId } = route.request().postDataJSON()
+      return route.fulfill({ json: { url: 'https://r2.example.test/' + encodeURIComponent(mediaId) + '.png' } })
+    }
     if (url.pathname === '/api/admin/services/' + serviceId + '/results') return route.fulfill({json:{data:{
       ...result, firmaTecnicoVencida: expiredSignatures, firmaClienteVencida: expiredSignatures,
     }}})
