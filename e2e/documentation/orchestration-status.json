@@ -584,7 +584,7 @@
       "id": "tecnico-inicio-servicio-v1",
       "title": "Inicio del servicio",
       "scope": "Agenda personal, datos del cliente, preparación, inicio y offline",
-      "status": "recording",
+      "status": "candidate_validated",
       "branch": "video/tecnico-inicio-servicio-v1",
       "commit": "3d82432c84ee7e21ae20d1b473b97de3c4a18cc4",
       "runId": 47833134343,
@@ -597,14 +597,35 @@
           "e2e/technician-services.spec.ts",
           "Playwright verificó Agenda, copia local e inicio en línea sobre la navegación de #127"
         ]
-      }
+      },
+      "durationSeconds": 57.2,
+      "codecs": "H.264 + AAC",
+      "resolution": "1920x1080",
+      "expiresAt": "2027-01-06T13:44:03Z",
+      "artifactId": 16064399981,
+      "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47833134343/artifacts/16064399981",
+      "artifactSha256": "17bd7911ebca418984e8809273200497cafeb0d9c0cc0871de473e44aed7d81b",
+      "editorialReview": "pending"
     },
     {
       "order": 12,
       "id": "tecnico-evaluacion-mip-v1",
       "title": "Recorrido y evaluación MIP",
       "scope": "Orden, áreas, criterios, observaciones y áreas sin acceso",
-      "status": "pending"
+      "status": "recording",
+      "branch": "video/tecnico-evaluacion-mip-v1",
+      "commit": "1f684f557751f7a88b8676427de8207352d1897b",
+      "runId": 47833844081,
+      "runUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47833844081",
+      "audit": {
+        "base": "8c373915b3d90de76aaa397bc5b0f047fc9245ca",
+        "evidence": [
+          "docs/product/service-execution.md",
+          "docs/product/technician-navigation.md",
+          "e2e/technician-services.spec.ts",
+          "Playwright comprobó orden, selector, evaluación, fotos y observación, y área sin acceso en modo local."
+        ]
+      }
     },
     {
       "order": 13,
