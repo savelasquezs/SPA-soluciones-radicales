@@ -154,7 +154,7 @@ test('video: gestión de usuarios', async ({ page }) => {
     await clock.until(.67); await pointAt(admin, 650)
   })
   await narrate('credential', async clock => {
-    const button = create.getByRole('button', { name: 'Seleccionar archivo', exact: true })
+    const button = create.locator('.certificate-upload button').filter({ hasText: /^Seleccionar archivo$/ })
     await clock.until(.40)
     const chooser = page.waitForEvent('filechooser')
     await demoClick(button)
