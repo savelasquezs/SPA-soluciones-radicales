@@ -54,17 +54,32 @@ function closureNotesKey(actorId: string, serviceId: string): string {
   return `technician-work:${actorId}:${serviceId}:closure-notes`
 }
 
-export async function loadClosureNotes(actorId: string, serviceId: string): Promise<string[]> {
-  const value: unknown = await (await database()).get('drafts', closureNotesKey(actorId, serviceId))
+function normalizeClosureNotes(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((note): note is string => typeof note === 'string' && Boolean(note.trim()))
     .slice(0, closureNoteLimit).map(note => note.slice(0, closureNoteLength)) : []
 }
 
-export async function saveClosureNotes(actorId: string, serviceId: string, notes: string[]): Promise<void> {
-  const db = await database()
+export async function loadClosureNotes(actorId: string, serviceId: string): Promise<string[]> {
   const storageKey = closureNotesKey(actorId, serviceId)
-  const values = notes.filter(note => note.trim()).slice(0, closureNoteLimit)
-    .map(note => note.slice(0, closureNoteLength))
+  try {
+    const pending = JSON.parse(localStorage.getItem(storageKey) ?? 'null') as { notes?: unknown } | null
+    if (Array.isArray(pending?.notes)) return normalizeClosureNotes(pending.notes)
+  } catch { /* IndexedDB remains available when localStorage is disabled. */ }
+  return normalizeClosureNotes(await (await database()).get('drafts', storageKey))
+}
+
+export async function saveClosureNotes(actorId: string, serviceId: string, notes: string[], previousWrite: Promise<void>): Promise<void> {
+  const storageKey = closureNotesKey(actorId, serviceId)
+  const values = normalizeClosureNotes(notes)
+  let pending: string | undefined
+  try {
+    const checkpoint = JSON.stringify({ id: crypto.randomUUID(), notes: values })
+    localStorage.setItem(storageKey, checkpoint)
+    pending = checkpoint
+  } catch { /* The draft can still be saved in IndexedDB. */ }
+  await previousWrite
+  const db = await database()
   if (values.length) await db.put('drafts', values, storageKey)
   else await db.delete('drafts', storageKey)
+  if (pending && localStorage.getItem(storageKey) === pending) localStorage.removeItem(storageKey)
 }

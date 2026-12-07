@@ -180,14 +180,10 @@ async function acceptSignature(file: File): Promise<void> {
 function persistNotes(values = noteFields.value.map(note => note.value)): void {
   const cache = services.currentCache
   if (!cache) return
-  draftWrite = draftWrite.then(async () => {
-    try {
-      await saveClosureNotes(cache.actorId, cache.serviceId, values)
-      notesError.value = ''
-    } catch {
-      notesError.value = 'No se pudieron guardar las notas en este celular.'
-    }
-  })
+  draftWrite = saveClosureNotes(cache.actorId, cache.serviceId, values, draftWrite).then(
+    () => { notesError.value = '' },
+    () => { notesError.value = 'No se pudieron guardar las notas en este celular.' },
+  )
 }
 
 async function addNote(): Promise<void> {
