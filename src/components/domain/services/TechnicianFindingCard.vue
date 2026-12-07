@@ -135,7 +135,7 @@ function reviewLabel(value: FindingReview): string {
       <p v-if="!canFollowUp && finding.observacionSeguimiento" class="finding-review__saved-note">{{ finding.observacionSeguimiento }}</p>
       <BaseButton v-if="finding.resultadoSeguimiento && reviewPhotos.length && finding.estado !== 'CERRADO'" size="compact" variant="ghost" @click="showPhotos(reviewPhotos)"><Camera :size="16" />Ver fotos de esta visita ({{ reviewPhotos.length }})</BaseButton>
 
-      <p v-if="finding.resultadoSeguimiento && canFollowUp" class="finding-card__reviewed">Revisado en esta visita · {{ reviewLabel(finding.resultadoSeguimiento) }}</p>
+      <p v-if="finding.resultadoSeguimiento && canFollowUp && mutation?.status !== 'CONFLICT'" class="finding-card__reviewed">Revisado en esta visita · {{ reviewLabel(finding.resultadoSeguimiento) }}</p>
       <section v-if="canFollowUp" :aria-busy="saving || submitting || !ready" class="finding-review" aria-label="Evaluación de esta visita">
         <div class="finding-review__title"><strong>Evaluación de esta visita</strong><small v-if="finding.resultadoSeguimiento">Guardada · puedes modificarla</small></div>
         <div class="finding-review__choices" role="group" aria-label="Resultado del hallazgo">
@@ -154,7 +154,7 @@ function reviewLabel(value: FindingReview): string {
         <p v-if="validation || failure" class="finding-card__validation" role="alert">{{ validation || failure }}</p>
         <BaseButton size="compact" :disabled="!changed || saving || submitting || !ready || Boolean(failure)" :loading="saving || submitting" @click="submit">{{ finding.resultadoSeguimiento ? 'Actualizar revisión' : 'Guardar revisión' }}</BaseButton>
       </section>
-      <p v-else-if="finding.resultadoSeguimiento" class="finding-card__reviewed">Revisado en esta visita · {{ reviewLabel(finding.resultadoSeguimiento) }}</p>
+      <p v-else-if="finding.resultadoSeguimiento && mutation?.status !== 'CONFLICT'" class="finding-card__reviewed">Revisado en esta visita · {{ reviewLabel(finding.resultadoSeguimiento) }}</p>
       <details v-if="history.length" class="finding-history">
         <summary>Historial de revisiones ({{ history.length }})</summary>
         <div v-for="visit in history" :key="visit.id" class="finding-history__row">

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { Building2, CalendarDays, CircleHelp, CloudOff, FileText, Gauge, Menu, Search, Settings2, Users, WalletCards, Wifi, X } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, type RouteLocationRaw } from 'vue-router'
 
 import AccountMenu from '@/components/layout/AccountMenu.vue'
 import BaseIconButton from '@/components/base/BaseIconButton.vue'
 import { useNetworkStatus } from '@/composables/useNetworkStatus'
 import { accountTransitionKey, createAccountTransition } from '@/composables/useAccountTransition'
+import { orderedTechnicianAreas, technicianAreaResolved } from '@/helpers/technicianServices'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { useTechnicianReportEmailStore } from '@/stores/technicianReportEmails'
@@ -76,8 +77,45 @@ const groups: NavigationGroup[] = [
   ] },
 ]
 const visibleGroups = computed(() => groups.map(group => ({ ...group, items: group.items.filter(item => (!item.admin || auth.isAdmin) && (!item.technician || auth.activeRole === 'TECNICO')) })).filter(group => group.items.length))
-type BreadcrumbItem = { label: string; to?: string }
+type BreadcrumbItem = { label: string; to?: RouteLocationRaw; current?: boolean }
 const breadcrumbItems = computed<BreadcrumbItem[]>(() => {
+  const step = route.meta.technicianStep
+  if (step && typeof route.params.id === 'string') {
+    const id = route.params.id
+    const cache = technicianServices.caches[id]
+    const service = cache?.package.service ?? technicianServices.records.find(item => item.id === id)
+    const showSteps = cache && (service?.estado === 'FINALIZADO' ||
+      (service?.estado === 'EN_PROCESO' && (step !== 'service' || route.query.overview === '1')))
+    const areas = showSteps ? orderedTechnicianAreas(cache.package.areas) : []
+    const returnId = route.query.returnAreaId ?? route.params.areaId
+    const area = areas.find(item => item.id === returnId) ??
+      areas.find(item => !technicianAreaResolved(item, id)) ?? areas[0]
+    const items: BreadcrumbItem[] = [
+      { label: 'Servicios', to: { name: 'services' } },
+      { label: service?.clienteNombre || 'Servicio', current: step === 'service',
+        to: step === 'service' ? undefined : {
+          name: 'technician-service-work', params: { id }, query: { overview: '1', returnAreaId: area?.id },
+        } },
+    ]
+    if (area || step === 'areas' || step === 'order') items.push({
+      label: 'Áreas', current: step === 'areas',
+      to: area && step !== 'areas' ? { name: 'technician-service-area', params: { id, areaId: area.id } } : undefined,
+    })
+    if (step === 'order') items.push({ label: 'Orden', current: true })
+    if ((showSteps && cache.package.vehiclesEnabled) || step === 'vehicles') items.push({
+      label: 'Vehículos', current: step === 'vehicles',
+      to: step === 'vehicles' ? undefined : {
+        name: 'technician-service-vehicles', params: { id }, query: area ? { returnAreaId: area.id } : undefined,
+      },
+    })
+    if (showSteps || step === 'review') items.push({
+      label: 'Cierre', current: step === 'review',
+      to: step === 'review' ? undefined : {
+        name: 'technician-service-review', params: { id }, query: area ? { returnAreaId: area.id } : undefined,
+      },
+    })
+    return items
+  }
   const raw=route.meta.breadcrumb
   if(Array.isArray(raw)) return raw
     .filter(item=>item && typeof item.label==='string' && item.label.trim())
@@ -113,7 +151,17 @@ function setTheme(event: Event): void { app.setTheme((event.target as HTMLSelect
           <AccountMenu placement="sidebar" />
         </div>
       </aside>
-      <main class="content" :class="{ 'content--services': route.name==='agenda' || route.name==='services', 'content--compact': compactLayout }"><nav v-if="breadcrumbItems.length && (!compactLayout || breadcrumbItems.length > 1)" class="breadcrumb" :class="{ 'breadcrumb--agenda':route.name==='agenda' || (route.name==='services' && route.query.view==='week') }" aria-label="Ruta de navegación"><template v-for="(item,index) in breadcrumbItems" :key="`${item.label}-${index}`"><RouterLink v-if="item.to" :to="item.to">{{ item.label }}</RouterLink><span v-else :aria-current="index===breadcrumbItems.length-1 ? 'page' : undefined">{{ item.label }}</span><span v-if="index<breadcrumbItems.length-1" class="breadcrumb__separator" aria-hidden="true">/</span></template></nav><RouterView /></main>
+      <main class="content" :class="{ 'content--services': route.name==='agenda' || route.name==='services', 'content--compact': compactLayout }">
+        <nav v-if="breadcrumbItems.length && (!compactLayout || breadcrumbItems.length > 1)" class="breadcrumb"
+          :class="{ 'breadcrumb--agenda': route.name === 'agenda' || (route.name === 'services' && route.query.view === 'week'), 'breadcrumb--work': route.meta.technicianStep }" aria-label="Ruta de navegación">
+          <span v-for="(item, index) in breadcrumbItems" :key="index" class="breadcrumb__item">
+            <span v-if="index" class="breadcrumb__separator" aria-hidden="true">/</span>
+            <RouterLink v-if="item.to" :to="item.to">{{ item.label }}</RouterLink>
+            <span v-else :aria-current="(item.current ?? (!route.meta.technicianStep && index === breadcrumbItems.length - 1)) ? 'page' : undefined">{{ item.label }}</span>
+          </span>
+        </nav>
+        <RouterView />
+      </main>
     </div>
   </div>
 </template>
@@ -156,6 +204,10 @@ function setTheme(event: Event): void { app.setTheme((event.target as HTMLSelect
 .breadcrumb a { color:inherit; text-decoration:none; }
 .breadcrumb a:hover, .breadcrumb a:focus-visible { color:var(--text); text-decoration:underline; text-underline-offset:2px; }
 .breadcrumb__separator { color:var(--text-muted); }
+.breadcrumb__item { display:inline-flex; align-items:center; gap:.35rem; min-width:0; max-width:100%; overflow-wrap:anywhere; }
+.breadcrumb--work { flex-wrap:wrap; row-gap:0; margin-bottom:.125rem; }
+.breadcrumb--work a, .breadcrumb--work [aria-current] { display:inline-flex; align-items:center; min-height:44px; }
+.breadcrumb--work [aria-current] { color:var(--text); font-weight:700; }
 .drawer-backdrop { display: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (max-width: 1024px) {

@@ -15,6 +15,7 @@ const props = withDefaults(defineProps<{
   continueLabel?: string
   restoredDraft?: { description: string; photos: File[] } | null
   failureMessage?: string
+  focusConflict?: boolean
 }>(), { continueLabel: 'Continuar' })
 
 const emit = defineEmits<{
@@ -41,6 +42,10 @@ const hasStoredPhoto = computed(() => savedCount.value > 0)
 
 watch(() => props.area.id, reset)
 watch(() => props.mutation?.status, status => { if (status === 'CONFLICT') submitting.value = false })
+
+watch(() => props.focusConflict && props.mutation?.status === 'CONFLICT', focused => {
+  if (focused) dialogOpen.value = true
+}, { immediate: true })
 
 function resetFields(): void {
   description.value = props.area.sinAccesoDescripcion ?? ''
@@ -160,7 +165,12 @@ function continueFlow(): void {
 </template>
 
 <style scoped>
-.access-trigger { justify-self:start; }
+.access-trigger.base-button {
+  justify-self: start;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.access-trigger.base-button:hover:not(:disabled) { background: var(--danger-subtle); }
 .access-summary { display:grid; grid-template-columns:auto minmax(0,1fr); gap:0.75rem; border:1px solid var(--warning); border-radius:var(--radius-lg); background:var(--warning-subtle); padding:0.85rem; color:var(--warning); }
 .access-summary p, .access-summary small { margin:0; }
 .access-summary p { margin-top:0.2rem; color:var(--text); font-size:0.875rem; }

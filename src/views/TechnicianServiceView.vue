@@ -13,9 +13,8 @@ import TechnicianPaymentDialog from '@/components/domain/services/TechnicianPaym
 import TechnicianProductsList from '@/components/domain/services/TechnicianProductsList.vue'
 import TechnicianSiteAreaDialog from '@/components/domain/services/TechnicianSiteAreaDialog.vue'
 import TechnicianClientContact from '@/components/domain/services/TechnicianClientContact.vue'
-import TechnicianServiceNavigation from '@/components/domain/services/TechnicianServiceNavigation.vue'
 import { useNetworkStatus } from '@/composables/useNetworkStatus'
-import { formatTechnicianDateTime, orderedTechnicianAreas, technicianAreaResolved, technicianServiceStateLabel, technicianServiceStateTone } from '@/helpers/technicianServices'
+import { formatTechnicianDateTime, orderedTechnicianAreas, technicianAreaResolved, technicianConflictDestination, technicianServiceStateLabel, technicianServiceStateTone } from '@/helpers/technicianServices'
 import { vehicleChecklistResolved } from '@/helpers/technicianVehicles'
 import { useNotificationsStore } from '@/stores/notifications'
 import { useTechnicianServicesStore } from '@/stores/technicianServices'
@@ -25,7 +24,7 @@ const router = useRouter()
 const services = useTechnicianServicesStore()
 const notifications = useNotificationsStore()
 const { online } = useNetworkStatus()
-const { currentPackage: packageValue, currentCache, packageLoading, packageError, currentFromCache, action, pendingSyncCount } = storeToRefs(services)
+const { currentPackage: packageValue, currentCache, currentMutations, packageLoading, packageError, currentFromCache, action, pendingSyncCount } = storeToRefs(services)
 const paymentOpen = ref(false)
 const newAreaOpen = ref(false)
 const viewError = ref('')
@@ -40,6 +39,7 @@ const obsoleteVehiclePackage = computed(() => Boolean(packageValue.value
 const canCreateArea = computed(() => packageValue.value?.service.estado === 'EN_PROCESO'
   && packageValue.value.service.tipoServicio === 'PRINCIPAL'
   && packageValue.value.service.tipoSede !== 'RESIDENCIAL' && Boolean(localLock.value))
+const conflicts = computed(() => currentMutations.value.filter(item => item.status === 'CONFLICT'))
 const startMessage = computed(() => {
   if (!packageValue.value || packageValue.value.service.estado !== 'PROGRAMADO') return ''
   if (!online.value) return 'Conéctate a internet para iniciar.'
@@ -60,7 +60,7 @@ async function load(): Promise<void> {
   viewError.value = ''
   try {
     await services.loadPackage(serviceId.value)
-    if (packageValue.value?.service.estado === 'EN_PROCESO' && localLock.value && !overviewRequested.value) await enterRoute()
+    if (packageValue.value?.service.estado === 'EN_PROCESO' && localLock.value && !overviewRequested.value && !conflicts.value.length) await enterRoute()
   }
   catch (failure) { viewError.value = failure instanceof Error ? failure.message : 'No fue posible cargar el servicio.' }
 }
@@ -133,10 +133,12 @@ function openVehicles(): void {
       <div class="technician-network" :class="{ 'technician-network--offline': !online }" role="status" aria-live="polite"><Wifi v-if="online" :size="18" aria-hidden="true" /><CloudOff v-else :size="18" aria-hidden="true" /><span>{{ online ? 'En línea' : 'Sin conexión · copia local' }}</span></div>
       <StatusPanel v-if="obsoleteVehiclePackage" compact title="Actualiza el servicio"
         message="El paquete guardado es anterior a la gestión vehicular. Conéctate y pulsa Actualizar antes de finalizar." tone="warning" />
-      <StatusPanel v-if="packageError || (viewError && packageValue)" title="Revisa el estado del servicio" :message="viewError || packageError" tone="warning" />
-      <TechnicianServiceNavigation v-if="packageValue.service.estado !== 'PROGRAMADO'"
-        :service-id="serviceId" active="service" :vehicles-enabled="packageValue.vehiclesEnabled"
-        :first-area-id="orderedAreas[0]?.id" />
+      <StatusPanel v-if="conflicts.length" compact title="Cambios por resolver"
+        :message="conflicts.length === 1 ? 'Hay un conflicto pendiente.' : `Hay ${conflicts.length} conflictos pendientes.`" tone="warning">
+        <BaseButton variant="secondary" @click="router.push(technicianConflictDestination(conflicts[0]!))">Ver conflicto</BaseButton>
+      </StatusPanel>
+      <StatusPanel v-else-if="packageError || viewError" title="Revisa el estado del servicio" :message="viewError || packageError" tone="warning" />
+
       <section class="technician-service-hero">
         <header><div><span class="technician-service-hero__request">{{ packageValue.service.solicitud }} · {{ packageValue.service.tipoServicio==='REFUERZO' ? 'Refuerzo' : 'Principal' }}</span><h2>{{ packageValue.service.clienteNombre }}</h2><p v-if="packageValue.service.tipoSede!=='RESIDENCIAL'">{{ packageValue.service.sedeNombre }}</p></div><StatusBadge :tone="technicianServiceStateTone(packageValue.service.estado)">{{ technicianServiceStateLabel(packageValue.service.estado) }}</StatusBadge></header>
         <dl>

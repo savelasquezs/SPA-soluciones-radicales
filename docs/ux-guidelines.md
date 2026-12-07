@@ -211,6 +211,7 @@ La configuración de plantillas, la prueba sintética, la generación oficial y 
 - Cambiar de pestaña o Área debe conservar los borradores. La pestaña activa viaja en la URL, y el selector permite regresar a un Área incompleta sin flujos circulares ni botón global “Siguiente pendiente”.
 - «No fue posible acceder» es una acción de peligro **secundaria** que abre un diálogo, no una tarjeta roja ocupando toda el área. El botón **Habilitar Área** aparece inmediatamente en el diálogo, aunque no se hayan ingresado motivo ni fotografías. Cuando la excepción se guarda, se ocultan criterios, puestos y hallazgos de esa Área.
 - La excepción exige un motivo y entre una y cinco fotografías; después de guardar ofrece continuar a otra Área incompleta o ir al cierre. No inicia firmas automáticamente ni da por completo el servicio.
+- El breadcrumb del trabajo de campo muestra el nombre del cliente y permite ir a Áreas, Vehículos cuando aplica y Cierre. Tocar el nombre del área abre el selector con las áreas disponibles.
 - Una captura de la cámara integrada o nativa abre el editor con las opciones de dibujar, recortar, repetir y guardar. Solo se adjunta la versión confirmada. La cámara integrada permite guardar y tomar otra. Las fotos adjuntas se ven como miniaturas con visor.
 - La persistencia de fotografías funciona mediante cola local e identificadores de medio; la sincronización por archivo no debe perder los restantes ni reiniciar un envío ya confirmado.
 

@@ -12,8 +12,7 @@ import ServicePage from '@/components/domain/services/ServicePage.vue'
 import TechnicianPaymentDialog from '@/components/domain/services/TechnicianPaymentDialog.vue'
 import SendReportDialog from '@/components/domain/services/SendReportDialog.vue'
 import TechnicianSignaturePad from '@/components/domain/services/TechnicianSignaturePad.vue'
-import TechnicianServiceNavigation from '@/components/domain/services/TechnicianServiceNavigation.vue'
-import { orderedTechnicianAreas, technicianAreaResolved, technicianAreaIssues, technicianFindingPending } from '@/helpers/technicianServices'
+import { orderedTechnicianAreas, technicianAreaResolved, technicianAreaIssues, technicianConflictDestination, technicianFindingPending } from '@/helpers/technicianServices'
 import { vehicleChecklistResolved } from '@/helpers/technicianVehicles'
 import { useTechnicianServicesStore } from '@/stores/technicianServices'
 import { useTechnicianReportEmailStore } from '@/stores/technicianReportEmails'
@@ -127,30 +126,7 @@ onMounted(async () => {
 })
 
 function reviewSyncProblem(): void {
-  const problem = syncProblem.value
-  if (!problem) return
-  if (problem.kind === 'VEHICLE_CREATE' || problem.kind === 'VEHICLE_SELECTION') {
-    void router.push({ name: 'technician-service-vehicles', params: { id: serviceId.value } })
-    return
-  }
-  if (problem.kind === 'AREA_CREATE') {
-    void router.push({ name: 'technician-service-area',
-      params: { id: serviceId.value, areaId: problem.serviceAreaId }, query: { editArea: '1' } })
-    return
-  }
-  if (!('areaId' in problem)) {
-    void router.push({ name: problem.kind === 'AREA_ORDER' ? 'technician-service-area-order' : 'technician-service-work',
-      params: { id: serviceId.value } })
-    return
-  }
-  const tab = problem.kind === 'CRITERION_EVALUATION' ? 'criteria'
-    : problem.kind === 'DEVICE_CREATE' || problem.kind === 'DEVICE_REVIEW' ? 'points'
-      : problem.kind === 'FINDING_CREATE' || problem.kind === 'FINDING_STATUS' ? 'criteria' : ''
-  const focus = problem.kind === 'CRITERION_EVALUATION' ? problem.criterionId
-    : problem.kind === 'DEVICE_REVIEW' ? problem.serviceDeviceId
-      : problem.kind === 'FINDING_CREATE' || problem.kind === 'FINDING_STATUS' ? problem.findingId : ''
-  void router.push({ name: 'technician-service-area', params: { id: serviceId.value, areaId: problem.areaId },
-    query: { ...(tab ? { tab } : {}), ...(focus ? { focus } : {}) } })
+  if (syncProblem.value) void router.push(technicianConflictDestination(syncProblem.value))
 }
 
 function openArea(areaId: string): void {
@@ -205,8 +181,7 @@ async function finish(): Promise<void> {
     <LoadingSkeleton v-if="loading" label="Revisando pendientes" :rows="5" />
     <StatusPanel v-else-if="error" title="No fue posible revisar el servicio" :message="error" tone="danger" />
     <template v-else-if="packageValue">
-      <TechnicianServiceNavigation :service-id="serviceId" active="review"
-        :vehicles-enabled="packageValue.vehiclesEnabled" :first-area-id="areas[0]?.id" />
+
       <StatusPanel v-if="simplified && !finalized" compact :title="reinforcement ? 'Servicio de refuerzo' : 'Servicio residencial'" message="No requiere recorrido por Áreas. Registra ambas firmas para finalizar." tone="neutral" />
       <section v-else-if="finalized" class="completion-summary" aria-labelledby="completion-title">
         <CircleCheckBig :size="36" aria-hidden="true" />

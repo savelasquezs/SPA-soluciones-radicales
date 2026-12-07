@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { ArrowLeft, ArrowRight, CheckCheck, CheckCircle2, ListChecks, ListOrdered, Plus, Wrench } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, Camera, CheckCheck, CheckCircle2, ChevronDown, ListChecks, ListOrdered, Plus, Wrench } from 'lucide-vue-next'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import BaseButton from '@/components/base/BaseButton.vue'
+import BaseDialog from '@/components/base/BaseDialog.vue'
 import LoadingSkeleton from '@/components/base/LoadingSkeleton.vue'
 import StatusPanel from '@/components/base/StatusPanel.vue'
 import TechnicianAreaAccessEditor from '@/components/domain/services/TechnicianAreaAccessEditor.vue'
@@ -13,12 +14,11 @@ import TechnicianFindingCard from '@/components/domain/services/TechnicianFindin
 import TechnicianFindingCreateEditor from '@/components/domain/services/TechnicianFindingCreateEditor.vue'
 import TechnicianNewDeviceEditor from '@/components/domain/services/TechnicianNewDeviceEditor.vue'
 import TechnicianSiteAreaDialog from '@/components/domain/services/TechnicianSiteAreaDialog.vue'
-import TechnicianServiceNavigation from '@/components/domain/services/TechnicianServiceNavigation.vue'
 import '@/components/domain/services/services.css'
 import { nextTechnicianRouteStep, orderedTechnicianAreas, technicianAreaIssues, technicianAreaResolved, type TechnicianAreaIssue } from '@/helpers/technicianServices'
 import { useTechnicianServicesStore } from '@/stores/technicianServices'
 import { clearAreaAccessDraft, loadAreaAccessDraft, loadCriterionNotes, loadCriterionPhotos, saveAreaAccessDraft, saveCriterionNote, loadFindingWorkDraft, type AreaAccessDraft } from '@/services/technicianWorkDraftService'
-import type { MipEvaluation, TechnicianArea, TechnicianAreaAccessMutation, TechnicianCriterionEvaluationMutation, TechnicianDeviceCreationInput, TechnicianDeviceCreationMutation, TechnicianDeviceReviewInput, TechnicianDeviceReviewMutation, TechnicianFindingCreateInput, TechnicianFindingCreateMutation, TechnicianFindingStatusInput, TechnicianFindingStatusMutation } from '@/types/technicianServices'
+import type { MipEvaluation, TechnicianArea, TechnicianAreaAccessMutation, TechnicianCriterion, TechnicianCriterionEvaluationMutation, TechnicianDeviceCreationInput, TechnicianDeviceCreationMutation, TechnicianDeviceReviewInput, TechnicianDeviceReviewMutation, TechnicianFindingCreateInput, TechnicianFindingCreateMutation, TechnicianFindingStatusInput, TechnicianFindingStatusMutation } from '@/types/technicianServices'
 
 type AreaTab = 'CRITERIA' | 'POINTS'
 
@@ -30,7 +30,8 @@ const serviceId = computed(() => String(route.params.id ?? ''))
 const routeAreaId = computed(() => String(route.params.areaId ?? ''))
 const orderedAreas = computed(() => orderedTechnicianAreas(packageValue.value?.areas ?? []))
 const currentArea = computed(() => orderedAreas.value.find(area => area.id === routeAreaId.value) ?? null)
-const selectedAreaId = ref(routeAreaId.value)
+const areaPickerOpen = ref(false)
+const areaIndex = computed(() => orderedAreas.value.findIndex(area => area.id === routeAreaId.value))
 const loading = ref(true)
 const error = ref('')
 const saveError = ref('')
@@ -64,6 +65,8 @@ async function openFinding(criterionId: string): Promise<void> {
   if (await flushDrafts()) newFindingOpen.value = criterionId
 }
 const pendingCriteria = computed(() => currentArea.value?.criterios.filter(item => !item.evaluacion).length ?? 0)
+const showBulkAction = computed(() => canEditRoute.value && !currentArea.value?.sinAcceso
+  && activeTab.value === 'CRITERIA' && pendingCriteria.value > 0)
 const pendingPoints = computed(() => currentArea.value?.dispositivos.filter(item => !item.revisado).length ?? 0)
 const generalFindings = computed(() => findings.value.filter(item => !currentArea.value?.criterios.some(criterion => criterion.criterioId === item.criterioId)))
 const protectedPhotoPaths = computed(() => [...findings.value.flatMap(item => [...item.evidenciasAperturaStoragePaths, ...(item.evidenciasSeguimientoStoragePaths ?? [])]),
@@ -84,7 +87,7 @@ watch(routeAreaId, value => {
   validationTarget.value = ''
   bulkMessage.value = ''
   void restoreDrafts(value).then(() => revealRequested())
-  selectedAreaId.value = value
+  areaPickerOpen.value = false
   newDeviceOpen.value = false
   newFindingOpen.value = ''
   openDeviceId.value = ''
@@ -125,8 +128,7 @@ async function revealRequested(): Promise<void> {
   const id = String(route.query.focus ?? '')
   if (!id || !currentArea.value || ![...currentArea.value.criterios, ...currentArea.value.dispositivos, ...findings.value].some(item => item.id === id)) return
   validationTarget.value = id
-  const issue = areaIssues.value.find(item => item.id === id)
-  if (issue?.tab === 'points') openDeviceId.value = id
+  if (currentArea.value.dispositivos.some(item => item.id === id)) openDeviceId.value = id
   await nextTick()
   document.getElementById(`area-item-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 }
@@ -188,21 +190,20 @@ async function markPendingAsCompliant(): Promise<void> {
   }
 }
 
-function pendingForArea(area: TechnicianArea): number {
-  if (area.sinAcceso) return 0
-  return technicianAreaIssues(area, serviceId.value).length
+function areaStatus(area: TechnicianArea): string {
+  if (area.creacionPendiente) return 'Pendiente de sincronizar'
+  if (area.sinAcceso) return 'Sin acceso'
+  if (technicianAreaResolved(area, serviceId.value)) return 'Completa'
+  const pending = technicianAreaIssues(area, serviceId.value).length
+  return `${pending} ${pending === 1 ? 'pendiente' : 'pendientes'}`
 }
 
-function areaOption(area: TechnicianArea, index: number): string {
-  if (area.creacionPendiente) return `○ ${index + 1}. ${area.nombre} · Pendiente de sincronizar`
-  if (area.sinAcceso) return `⛔ ${index + 1}. ${area.nombre} · Sin acceso`
-  if (technicianAreaResolved(area, serviceId.value)) return `✓ ${index + 1}. ${area.nombre} · Completa`
-  const pending = pendingForArea(area)
-  return `○ ${index + 1}. ${area.nombre} · ${pending} ${pending === 1 ? 'pendiente' : 'pendientes'}`
-}
-
-function selectArea(areaId: string): void {
-  void router.replace({ name: 'technician-service-area', params: { id: serviceId.value, areaId }, query: { tab: activeTab.value.toLowerCase() } })
+async function selectArea(areaId: string): Promise<void> {
+  if (areaId === routeAreaId.value) { areaPickerOpen.value = false; return }
+  if (!await router.replace({ name: 'technician-service-area', params: { id: serviceId.value, areaId }, query: { tab: activeTab.value.toLowerCase() } })) {
+    areaPickerOpen.value = false
+    window.scrollTo({ top: 0 })
+  }
 }
 
 function selectTab(tab: AreaTab): void {
@@ -214,6 +215,7 @@ function openNewArea(serviceAreaId: string): void {
 }
 
 function orderAreas(): void {
+  areaPickerOpen.value = false
   void router.push({ name: 'technician-service-area-order', params: { id: serviceId.value }, query: { returnAreaId: currentArea.value?.id } })
 }
 
@@ -294,20 +296,39 @@ async function discardNewDevice(): Promise<void> {
 }
 
 async function saveNewFinding(input: TechnicianFindingCreateInput, files: File[], done?: (saved: boolean) => Promise<void>): Promise<void> {
-  if (!currentArea.value) return
-  if (!await flushDrafts()) { await done?.(false); return }
+  if (!currentArea.value || findingSavingId.value) { await done?.(false); return }
+  const { id: areaId } = currentArea.value
+  const visitId = serviceId.value
   findingSavingId.value = input.criterionId ?? 'general'
   saveError.value = ''
   try {
-    await services.applyFindingCreate(serviceId.value, currentArea.value.id, input, files)
+    if (!await flushDrafts()) { await done?.(false); return }
+    await services.applyFindingCreate(visitId, areaId, input, files)
     await done?.(true)
-    newFindingOpen.value = ''
+    if (routeAreaId.value === areaId && serviceId.value === visitId) newFindingOpen.value = ''
   } catch (failure) {
     await done?.(false)
     saveError.value = failure instanceof Error ? failure.message : 'No fue posible registrar el Hallazgo.'
   } finally {
     findingSavingId.value = ''
   }
+}
+
+function canFollowUpCriterion(criterion: TechnicianCriterion): boolean {
+  const draft = drafts.value[criterion.id]
+  if (!(draft?.evaluation ?? criterion.evaluacion) || criterionMutation(criterion.id)?.status === 'CONFLICT') return false
+  const previous = findings.value.filter(item => item.evaluacionAperturaId === criterion.id && item.servicioAperturaId === serviceId.value)
+  return Boolean(draft?.files.length
+    || criterion.evidenciasStoragePaths.some(path => !previous.some(item => item.evidenciasAperturaStoragePaths.includes(path)))
+    || criterion.evidenciasLocalIds?.some(id => !previous.some(item => item.evidenciasAperturaLocalIds?.includes(id))))
+}
+
+function followUpCriterion(criterion: TechnicianCriterion): void {
+  const observation = drafts.value[criterion.id]?.observation ?? unratedDrafts.value[criterion.id] ?? criterion.observacion
+  void saveNewFinding({
+    criterionId: criterion.id, useCriterionEvidence: true,
+    descripcion: observation?.trim() || criterion.nombre, recomendacionAccion: 'Revisar en la próxima visita.',
+  }, [])
 }
 
 async function saveFindingStatus(findingId: string, input: TechnicianFindingStatusInput, files: File[], done?: (saved: boolean) => Promise<void>): Promise<void> {
@@ -593,18 +614,26 @@ async function retryDevice(serviceDeviceId: string): Promise<void> {
     <template v-else>
       <section class="area-workspace__sticky" aria-label="Navegación del trabajo de campo">
         <div class="area-picker">
-          <label for="technician-area-selector">Área</label>
-          <select id="technician-area-selector" :value="selectedAreaId" @change="selectArea(($event.target as HTMLSelectElement).value)">
-            <option v-for="(area, index) in orderedAreas" :key="area.id" :value="area.id">{{ areaOption(area, index) }}</option>
-          </select>
-          <div class="area-picker__actions">
-            <BaseButton v-if="canEditRoute" size="compact" variant="secondary" @click="newAreaOpen=true"><Plus :size="18" aria-hidden="true" />Nueva Área</BaseButton>
-            <BaseButton size="compact" variant="ghost" aria-label="Ordenar Áreas" @click="orderAreas"><ListOrdered :size="18" aria-hidden="true" /><span class="order-label">Orden</span></BaseButton>
-          </div>
+          <BaseButton class="area-picker__trigger" variant="secondary" aria-haspopup="dialog"
+            :aria-expanded="areaPickerOpen" :aria-label="`Cambiar área: ${currentArea.nombre}`" @click="areaPickerOpen = true">
+            <span><strong>{{ currentArea.nombre }}</strong><small>Área {{ areaIndex + 1 }} de {{ orderedAreas.length }} · {{ areaStatus(currentArea) }}</small></span>
+            <ChevronDown :size="18" aria-hidden="true" />
+          </BaseButton>
         </div>
-
-        <TechnicianServiceNavigation :service-id="serviceId" active="areas"
-          :vehicles-enabled="Boolean(packageValue?.vehiclesEnabled)" :first-area-id="orderedAreas[0]?.id" />
+        <BaseDialog v-model="areaPickerOpen" title="Cambiar de área" size="compact">
+          <ul class="area-picker__list">
+            <li v-for="(area, index) in orderedAreas" :key="area.id">
+              <BaseButton class="area-picker__option" variant="ghost" :aria-current="area.id === currentArea.id ? 'location' : undefined" @click="selectArea(area.id)">
+                <span><strong>{{ index + 1 }}. {{ area.nombre }}</strong><small>{{ areaStatus(area) }}</small></span>
+                <CheckCircle2 v-if="area.id === currentArea.id" :size="18" aria-hidden="true" />
+              </BaseButton>
+            </li>
+          </ul>
+          <template #footer>
+            <BaseButton v-if="canEditRoute" variant="secondary" @click="areaPickerOpen = false; newAreaOpen = true"><Plus :size="18" aria-hidden="true" />Nueva Área</BaseButton>
+            <BaseButton variant="secondary" @click="orderAreas"><ListOrdered :size="18" aria-hidden="true" />Ordenar áreas</BaseButton>
+          </template>
+        </BaseDialog>
 
         <nav v-if="!currentArea.sinAcceso" class="area-tabs" aria-label="Contenido del Área">
           <button type="button" :class="{ 'area-tabs__active': activeTab === 'CRITERIA' }" :aria-current="activeTab === 'CRITERIA' ? 'page' : undefined" @click="selectTab('CRITERIA')">
@@ -622,41 +651,46 @@ async function retryDevice(serviceDeviceId: string): Promise<void> {
       </p>
       <p v-if="saveError" class="area-save-error" role="alert">{{ saveError }}</p>
 
-      <TechnicianAreaAccessEditor v-if="canEditRoute || currentArea.sinAcceso"
-        :area="currentArea"
-        :mutation="accessMutation()"
-        :failure-message="saveError"
-        :editable="canEditRoute"
-        :syncing="syncing"
-        :continue-label="continueLabel"
-        :restored-draft="restoredAccessDraft"
-        @continue="continueAfterException"
-        @draft="trackAccessDraft"
-        @cancel="cancelAccessDraft"
-        @save="handleAccessSave"
-        @use-remote="useRemoteAccess"
-        @retry="retryAccess"
-      />
+      <div class="area-actions" :class="{ 'area-actions--paired': showBulkAction }">
+        <TechnicianAreaAccessEditor v-if="canEditRoute || currentArea.sinAcceso"
+          :area="currentArea"
+          :mutation="accessMutation()"
+          :focus-conflict="route.query.focus === currentArea.id"
+          :failure-message="saveError"
+          :editable="canEditRoute"
+          :syncing="syncing"
+          :continue-label="continueLabel"
+          :restored-draft="restoredAccessDraft"
+          @continue="continueAfterException"
+          @draft="trackAccessDraft"
+          @cancel="cancelAccessDraft"
+          @save="handleAccessSave"
+          @use-remote="useRemoteAccess"
+          @retry="retryAccess"
+        />
+        <BaseButton v-if="showBulkAction" class="workspace-bulk" variant="secondary" size="compact" :loading="bulkSaving" :disabled="syncing" @click="markPendingAsCompliant"><CheckCheck :size="16" aria-hidden="true" />Marcar pendientes como Cumple</BaseButton>
+      </div>
+      <p v-if="bulkMessage && activeTab === 'CRITERIA'" class="area-inline-feedback" role="status">{{ bulkMessage }}</p>
 
       <section v-show="!currentArea.sinAcceso && activeTab === 'CRITERIA'" class="workspace-panel" aria-labelledby="criteria-title">
         <header class="workspace-panel__actions"><div><h2 id="criteria-title">Criterios y hallazgos</h2><p>{{ currentArea.criterios.length - pendingCriteria }} de {{ currentArea.criterios.length }} completados</p></div>
-          <BaseButton v-if="canEditRoute && pendingCriteria" variant="secondary" size="compact" :loading="bulkSaving" :disabled="syncing" @click="markPendingAsCompliant"><CheckCheck :size="16" aria-hidden="true" />Marcar pendientes como C</BaseButton></header>
-        <p v-if="bulkMessage" class="area-inline-feedback" role="status">{{ bulkMessage }}</p>
+          <BaseButton v-if="canEditRoute && newFindingOpen !== 'general'" variant="secondary" :disabled="Boolean(findingSavingId)" @click="openFinding('general')"><Camera :size="17" aria-hidden="true" />Dejar en seguimiento</BaseButton>
+        </header>
+        <TechnicianFindingCreateEditor v-if="newFindingOpen === 'general'" :key="currentArea.id" :location="currentArea.nombre" :actor-id="currentCache?.actorId" :service-id="serviceId" :area-id="currentArea.id" :saving="findingSavingId === 'general'" @save="saveNewFinding" @cancel="newFindingOpen = ''" />
         <div class="criteria-list"><div v-for="criterion in currentArea.criterios" :id="`area-item-${criterion.id}`" :key="criterion.id">
           <TechnicianCriterionEditor :service-id="serviceId" :actor-id="currentCache?.actorId" :draft-files="unratedPhotos[criterion.id]" :protected-paths="protectedPhotoPaths" :criterion="criterion" :mutation="criterionMutation(criterion.id)" :draft-text="unratedDrafts[criterion.id]" :validation-error="activeIssue?.id === criterion.id ? activeIssue.message : ''" :editable="canEditRoute" :syncing="syncing" @draft="(evaluation, observation, files) => trackCriterionDraft(criterion.id, evaluation, observation, files)" @save="(evaluation, observation, files, retainedPaths, done) => saveCriterion(criterion.id, evaluation, observation, files, retainedPaths).then(done)" @use-remote="useRemoteCriterion(criterion.id)" @retry="retryCriterion(criterion.id)">
             <div class="criterion-findings">
               <div v-for="finding in findings.filter(item => item.criterioId === criterion.criterioId)" :id="`area-item-${finding.id}`" :key="finding.id">
                 <TechnicianFindingCard :finding="finding" :criterion="criterion" :current-service-id="serviceId" :area-id="currentArea.id" :actor-id="currentCache?.actorId" :mutation="findingMutation(finding.id)" :focus-pending="validationTarget === finding.id" :validation-error="activeIssue?.id === finding.id ? activeIssue.message : ''" :editable="canEditRoute" :saving="findingSavingId === finding.id" @status="(input, files, done) => saveFindingStatus(finding.id, input, files, done)" @use-remote="useRemoteFinding(finding.id)" @retry="retryFinding(finding.id)" />
               </div>
+              <BaseButton v-if="canEditRoute && canFollowUpCriterion(criterion)" variant="secondary" :disabled="Boolean(findingSavingId)" :loading="findingSavingId === criterion.id" @click="followUpCriterion(criterion)">Dejar en seguimiento con esta evidencia</BaseButton>
               <BaseButton v-if="canEditRoute && newFindingOpen !== criterion.id" size="compact" variant="ghost" :disabled="Boolean(findingSavingId)" @click="openFinding(criterion.id)"><Plus :size="16" />Registrar hallazgo</BaseButton>
               <TechnicianFindingCreateEditor v-if="newFindingOpen === criterion.id" :criterion="{ ...criterion, observacion: drafts[criterion.id]?.observation ?? unratedDrafts[criterion.id] ?? criterion.observacion }" :actor-id="currentCache?.actorId" :service-id="serviceId" :area-id="currentArea.id" :saving="findingSavingId === criterion.id" @save="saveNewFinding" @cancel="newFindingOpen = ''" />
             </div>
           </TechnicianCriterionEditor>
         </div></div>
-        <section v-if="generalFindings.length || canEditRoute" class="general-findings" aria-labelledby="general-findings-title">
-          <header class="workspace-panel__actions"><h3 id="general-findings-title">Otros hallazgos del Área</h3><BaseButton v-if="canEditRoute && newFindingOpen !== 'general'" size="compact" variant="ghost" @click="openFinding('general')"><Plus :size="16" />Agregar</BaseButton></header>
-          <p v-if="generalFindings.length" class="area-empty">Históricos o sin un criterio relacionado.</p>
-          <TechnicianFindingCreateEditor v-if="newFindingOpen === 'general'" :actor-id="currentCache?.actorId" :service-id="serviceId" :area-id="currentArea.id" :saving="findingSavingId === 'general'" @save="saveNewFinding" @cancel="newFindingOpen = ''" />
+        <section v-if="generalFindings.length" class="general-findings" aria-labelledby="general-findings-title">
+          <h3 id="general-findings-title">Hallazgos del área</h3>
           <div v-for="finding in generalFindings" :id="`area-item-${finding.id}`" :key="finding.id">
             <TechnicianFindingCard :finding="finding" :current-service-id="serviceId" :area-id="currentArea.id" :actor-id="currentCache?.actorId" :mutation="findingMutation(finding.id)" :focus-pending="validationTarget === finding.id" :validation-error="activeIssue?.id === finding.id ? activeIssue.message : ''" :editable="canEditRoute" :saving="findingSavingId === finding.id" @status="(input, files, done) => saveFindingStatus(finding.id, input, files, done)" @use-remote="useRemoteFinding(finding.id)" @retry="retryFinding(finding.id)" />
           </div>
@@ -688,10 +722,22 @@ async function retryDevice(serviceDeviceId: string): Promise<void> {
 .general-findings h3 { margin:0; font-size:.9rem; }
 .area-workspace { gap:0.75rem; padding-top:0.5rem; }
 .area-workspace__sticky { position:sticky; top:0; z-index:5; display:grid; gap:0.55rem; margin-inline:-0.25rem; border-bottom:1px solid var(--border); background:color-mix(in srgb,var(--page) 96%,transparent); padding:0.35rem 0.25rem 0.65rem; backdrop-filter:blur(12px); }
-.area-picker { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:0.55rem; }
-.area-picker label { font-size:0.8125rem; font-weight:700; }
-.area-picker__actions { display:flex; align-items:center; gap:0.35rem; }
-.area-picker select { min-width:0; min-height:44px; border:1px solid var(--control-border); border-radius:var(--radius); background:var(--control-bg); padding:0 2.25rem 0 0.75rem; color:var(--text); font:inherit; font-weight:650; }
+.area-picker__trigger, .area-picker__option { width:100%; min-width:0; justify-content:space-between; text-align:left; }
+.area-picker__trigger span, .area-picker__option span { display:grid; gap:.2rem; min-width:0; overflow-wrap:anywhere; }
+.area-picker__trigger svg, .area-picker__option svg { flex:none; }
+.area-picker__trigger small, .area-picker__option small { color:var(--text-secondary); font-weight:500; }
+.area-picker__list { display:grid; gap:.25rem; margin:0; padding:0 .5rem; list-style:none; }
+.area-picker__option[aria-current] { background:var(--accent-subtle); }
+.area-actions--paired { display:flex; align-items:stretch; gap:.5rem; }
+.area-actions--paired :deep(.base-button) { min-width:0; min-height:44px; }
+.area-actions--paired :deep(.base-button svg) { flex-shrink:0; }
+.workspace-bulk.base-button { color:var(--success); background:var(--success-subtle); border-color:var(--success); }
+@media (max-width:520px) {
+  .area-actions--paired { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .area-actions--paired :deep(.base-button) { gap:.3rem; padding-inline:.4rem; }
+  .area-actions--paired :deep(.access-trigger), .area-actions--paired .workspace-bulk { width:100%; }
+}
+
 .area-tabs { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:0.35rem; }
 .area-tabs button { display:flex; min-width:0; min-height:44px; align-items:center; justify-content:center; gap:0.35rem; border:1px solid transparent; border-radius:var(--radius); background:transparent; color:var(--text-secondary); font:inherit; font-size:0.8125rem; font-weight:650; cursor:pointer; }
 .area-tabs button:hover { background:var(--hover); color:var(--text); }
@@ -719,5 +765,5 @@ async function retryDevice(serviceDeviceId: string): Promise<void> {
 .area-without-access { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:start; gap:0.75rem; border:1px solid var(--warning); border-radius:var(--radius-lg); background:var(--warning-subtle); padding:1rem; color:var(--warning); }
 @media (min-width:760px) { .area-workspace__sticky { grid-template-columns:minmax(20rem,1fr) auto; align-items:end; } .area-tabs { grid-column:1/-1; } .workspace-panel { padding:1rem; } }
 @media (max-width:520px) { .workspace-panel__actions { flex-wrap:wrap; } .workspace-panel__actions > .base-button { width:auto; } .workspace-footer :deep(.base-button) { padding-inline:.5rem; } }
-@media (max-width:520px) { .area-picker { grid-template-columns:auto minmax(0,1fr) auto; gap:.35rem; } .area-picker__actions { gap:0; } .area-picker__actions .order-label { display:none; } .area-picker__actions > :first-child:not(:last-child) { font-size:0; padding-inline:.5rem; } .area-tabs button { font-size:.75rem; } }
+@media (max-width:520px) { .area-tabs button { font-size:.75rem; } }
 </style>

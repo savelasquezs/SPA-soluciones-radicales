@@ -13,6 +13,7 @@ declare module 'vue-router' {
     googleHandoff?: boolean
     roles?: ActiveRole[]
     breadcrumb?: BreadcrumbMeta
+    technicianStep?: 'service' | 'areas' | 'order' | 'vehicles' | 'review'
     placeholderTitle?: string
     placeholderDescription?: string
   }

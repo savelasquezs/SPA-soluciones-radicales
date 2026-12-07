@@ -1,5 +1,31 @@
-import type { DeviceState, TechnicianArea, TechnicianPackageCache, TechnicianServiceSummary } from '../types/technicianServices'
+import type { RouteLocationRaw } from 'vue-router'
+import type { DeviceState, TechnicianArea, TechnicianMutation, TechnicianPackageCache, TechnicianServiceSummary } from '../types/technicianServices'
 import { compareServiceHistory } from './adminServices'
+
+export function technicianConflictDestination(conflict: TechnicianMutation): RouteLocationRaw {
+  const params = { id: conflict.serviceId }
+  if (conflict.kind === 'AREA_ORDER') return { name: 'technician-service-area-order', params }
+  if (conflict.kind === 'SERVICE_FINALIZE') return { name: 'technician-service-review', params, hash: '#signatures-title' }
+
+  if (conflict.kind === 'VEHICLE_CREATE' || conflict.kind === 'VEHICLE_SELECTION') return { name: 'technician-service-vehicles', params }
+  if (conflict.kind === 'AREA_CREATE') return {
+    name: 'technician-service-area', params: { ...params, areaId: conflict.serviceAreaId }, query: { editArea: '1' },
+  }
+
+  const location = { name: 'technician-service-area', params: { ...params, areaId: conflict.areaId } }
+  switch (conflict.kind) {
+    case 'AREA_ACCESS':
+      return { ...location, query: { focus: conflict.areaId } }
+    case 'CRITERION_EVALUATION':
+      return { ...location, query: { tab: 'criteria', focus: conflict.criterionId } }
+    case 'DEVICE_CREATE':
+    case 'DEVICE_REVIEW':
+      return { ...location, query: { tab: 'points', focus: conflict.serviceDeviceId } }
+    case 'FINDING_CREATE':
+    case 'FINDING_STATUS':
+      return { ...location, query: { tab: 'criteria', focus: conflict.findingId } }
+  }
+}
 
 export function technicianServiceStateLabel(state: TechnicianServiceSummary['estado']): string {
   return ({ PROGRAMADO: 'Programado', EN_PROCESO: 'En proceso', FINALIZADO: 'Finalizado', CANCELADO: 'Cancelado' } as const)[state] ?? state

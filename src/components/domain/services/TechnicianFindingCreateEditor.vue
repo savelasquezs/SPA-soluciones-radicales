@@ -6,7 +6,7 @@ import TechnicianEvidencePicker from '@/components/domain/services/TechnicianEvi
 import { useTechnicianFindingDraft } from '@/composables/useTechnicianFindingDraft'
 import type { TechnicianCriterion, TechnicianFindingCreateInput } from '@/types/technicianServices'
 
-const props = defineProps<{ saving: boolean; criterion?: TechnicianCriterion | null; actorId?: string; serviceId?: string; areaId?: string; draftId?: string }>()
+const props = defineProps<{ saving: boolean; location?: string; criterion?: TechnicianCriterion | null; actorId?: string; serviceId?: string; areaId?: string; draftId?: string }>()
 const emit = defineEmits<{ save: [input: TechnicianFindingCreateInput, files: File[], done: (saved: boolean) => Promise<void>]; cancel: [] }>()
 const { draft, ready, failure, clear } = useTechnicianFindingDraft(() => ({ actorId: props.actorId,
   serviceId: props.serviceId, areaId: props.areaId, itemId: props.draftId ?? props.criterion?.id ?? props.areaId ?? '' }),
@@ -20,11 +20,11 @@ const submitting = ref(false)
 const errors = ref<Partial<Record<keyof TechnicianFindingCreateInput, string>>>({})
 
 function submit(): void {
-  if (props.saving || submitting.value || !ready.value) return
+  if (props.saving || submitting.value || !ready.value || (props.location && !evidences.value.length)) return
   const input = {
     ...(props.criterion ? { criterionId: props.criterion.id, useCriterionEvidence: draft.value.useEvidence } : {}),
-    descripcion: descripcion.value.trim(),
-    recomendacionAccion: recomendacionAccion.value.trim(),
+    descripcion: descripcion.value.trim() || (props.location ? `Hallazgo en ${props.location}` : ''),
+    recomendacionAccion: recomendacionAccion.value.trim() || (props.location ? 'Revisar en la próxima visita.' : ''),
   }
   errors.value = {
     ...(!input.descripcion ? { descripcion: 'Describe el Hallazgo.' } : {}),
@@ -38,16 +38,26 @@ function submit(): void {
 
 <template>
   <form class="finding-create" :aria-busy="saving || submitting || !ready" @submit.prevent="submit">
-    <div><h3>Nuevo hallazgo</h3><p>{{ criterion ? criterion.nombre : 'Seguimiento del Área' }}</p></div>
+    <template v-if="location">
+      <TechnicianEvidencePicker v-model="evidences" :name="`finding-opening-evidence-${areaId}`" label="Fotos del hallazgo" :disabled="saving || submitting || !ready" required />
+      <details :open="Boolean(descripcion || recomendacionAccion) || undefined">
+        <summary>Agregar nota o recomendación</summary>
+        <BaseTextarea v-model="descripcion" :name="`finding-description-${areaId}`" label="Descripción" :rows="2" maxlength="2000" :disabled="saving || submitting || !ready" />
+        <BaseTextarea v-model="recomendacionAccion" :name="`finding-action-${areaId}`" label="Recomendación o acción correctiva" :rows="2" maxlength="2000" :disabled="saving || submitting || !ready" />
+      </details>
+    </template>
+    <template v-else>
+      <div><h3>Nuevo hallazgo</h3><p>{{ criterion ? criterion.nombre : 'Seguimiento del Área' }}</p></div>
     <BaseTextarea v-model="descripcion" :name="`finding-description-${criterion?.id ?? areaId}`" label="Descripción" required :rows="2" maxlength="2000" :disabled="saving || submitting || !ready" :error="errors.descripcion" />
     <BaseTextarea v-model="recomendacionAccion" :name="`finding-action-${criterion?.id ?? areaId}`" label="Recomendación o acción correctiva" required :rows="2" maxlength="2000" :disabled="saving || submitting || !ready" :error="errors.recomendacionAccion" />
     <label v-if="sharedCount" class="finding-create__shared"><input v-model="draft.useEvidence" type="checkbox" :disabled="saving || submitting || !ready" />Usar las fotos de este criterio ({{ sharedCount }})</label>
     <details><summary>{{ sharedCount ? 'Agregar otras fotografías' : 'Agregar fotografías' }}</summary>
       <TechnicianEvidencePicker v-model="evidences" :name="`finding-opening-evidence-${criterion?.id ?? areaId}`" label="Fotos del hallazgo" :max="10 - (draft.useEvidence ? sharedCount : 0)" :disabled="saving || submitting || !ready" />
     </details>
+    </template>
     <p v-if="failure" role="alert">{{ failure }}</p>
     <div class="finding-create__actions">
-      <BaseButton type="submit" :loading="saving || submitting" :disabled="!ready || Boolean(failure)">Registrar hallazgo</BaseButton>
+      <BaseButton type="submit" :loading="saving || submitting" :disabled="!ready || Boolean(failure) || Boolean(location && !evidences.length)">Registrar hallazgo</BaseButton>
       <BaseButton variant="secondary" :disabled="saving || submitting || !ready" @click="clear().then(() => emit('cancel'))">Cancelar</BaseButton>
     </div>
   </form>
