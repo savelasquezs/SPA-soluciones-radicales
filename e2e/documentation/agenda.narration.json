@@ -1,0 +1,46 @@
+{
+  "title": "Gestión de agenda",
+  "subtitle": "Vistas, filtros, reprogramación y cancelación",
+  "segments": [
+    {
+      "id": "intro",
+      "text": "Aprende a consultar la agenda, cambiar el horario de una visita y cancelar un servicio programado cuando sea necesario."
+    },
+    {
+      "id": "table",
+      "text": "En Servicios, la pestaña Agenda reúne las visitas programadas. Usa Tabla para ver equipo, contacto y estado de cada visita."
+    },
+    {
+      "id": "filters",
+      "text": "Acota la consulta por fecha, estado, tipo o técnico. También puedes buscar por cliente, sede o solicitud."
+    },
+    {
+      "id": "week",
+      "text": "En Semana, los bloques muestran cuándo está prevista cada visita. Usa las flechas para consultar otras semanas."
+    },
+    {
+      "id": "open",
+      "text": "Selecciona una visita programada para abrir Reprogramar servicio y consultar las fechas del Principal y del Refuerzo."
+    },
+    {
+      "id": "change",
+      "text": "Ajusta el horario y guarda los cambios. Si hay un cruce de técnicos, debes resolverlo antes de confirmar."
+    },
+    {
+      "id": "resolve",
+      "text": "En Conflicto de horarios, elige cambiar el técnico o la fecha. En este ejemplo, asignamos a un técnico disponible."
+    },
+    {
+      "id": "cancel",
+      "text": "Para cancelar una visita, vuelve a Tabla y abre Cancelar en la fila. Indica el motivo para que quede registrado."
+    },
+    {
+      "id": "history",
+      "text": "Confirma y consulta la visita en Historial. Una visita cancelada deja de ocupar un horario en la agenda."
+    },
+    {
+      "id": "outro",
+      "text": "Ya puedes mantener actualizada la agenda y consultar el historial de cambios de las visitas."
+    }
+  ]
+}
