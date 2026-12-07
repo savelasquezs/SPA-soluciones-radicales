@@ -553,7 +553,31 @@
       "resolution": "1920x1080",
       "codecs": "H.264 + AAC",
       "note": "GitHub Actions y FFprobe validaron el candidato. ZIP cotejado por SHA-256. Grabado sobre develop 1633280, anterior a la integración de #127.",
-      "editorialReview": "pending"
+      "editorialReview": "verified",
+      "privateBackup": {
+        "bucket": "sr-documentation-candidates",
+        "archiveKey": "candidates/sedes-seguimiento-v1/artifact.zip",
+        "archiveSha256": "6b87cc43c101ecacaf9f755963e4f3080100df455c6e1a446378eb0c34ec641b",
+        "archiveVerified": true,
+        "additionalVerified": [
+          "subtitles.srt",
+          "narration.json",
+          "validation.json"
+        ]
+      },
+      "publicMedia": {
+        "bucket": "sr-documentation-media",
+        "verified": true,
+        "key": "manual/sedes-seguimiento/v1/sedes-seguimiento-v1.mp4",
+        "url": "https://pub-2559f81105d04a23a042fba8f4f13697.r2.dev/manual/sedes-seguimiento/v1/sedes-seguimiento-v1.mp4"
+      },
+      "mintlify": {
+        "path": "gestion/seguimiento-sedes",
+        "status": "merged_pending_deploy",
+        "pullRequest": "https://github.com/savelasquezs/docs/pull/27",
+        "commit": "5bbde5f09b8b9e1c38b08ab13e0b2f7410497ec2"
+      },
+      "editorialNotes": "Capturado antes de 8c37391. El flujo administrativo de consulta conserva sus controles. El capítulo incorpora la búsqueda por criterio vigente en develop."
     },
     {
       "order": 11,
