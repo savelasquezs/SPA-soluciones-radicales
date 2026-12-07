@@ -856,7 +856,7 @@
       "id": "tecnico-refuerzos-residenciales-v1",
       "title": "Refuerzos y residenciales",
       "scope": "Diferencias y flujo simplificado",
-      "status": "recording",
+      "status": "candidate_validated",
       "branch": "video/tecnico-refuerzos-residenciales-v1",
       "commit": "8b25823c63106b31a31352bea640cb2c290d2cff",
       "runId": 47837093030,
@@ -868,14 +868,34 @@
           "e2e/technician-services.spec.ts",
           "Playwright verificó los recorridos diferenciados de refuerzo y residencial con servicios ficticios."
         ]
-      }
+      },
+      "durationSeconds": 58.733333,
+      "codecs": "H.264 + AAC",
+      "resolution": "1920x1080",
+      "expiresAt": "2027-01-06T14:06:12Z",
+      "artifactId": 16066019079,
+      "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47837093030/artifacts/16066019079",
+      "artifactSha256": "ab1cbb2a79821d2a5f2c49705f824db8f5f600a6dd32e1e1c517909dfd70f273",
+      "editorialReview": "pending"
     },
     {
       "order": 17,
       "id": "informes-tecnicos-v1",
       "title": "Informes técnicos",
       "scope": "Historial, gráficas, evidencias, PDF, QR, acceso público y envío",
-      "status": "pending_audit"
+      "status": "recording",
+      "branch": "video/informes-tecnicos-v1",
+      "commit": "f5f4bc4522017fdd3155acac1fe544dee1ab06df",
+      "runId": 47837989387,
+      "runUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47837989387",
+      "audit": {
+        "base": "8c373915b3d90de76aaa397bc5b0f047fc9245ca",
+        "evidence": [
+          "docs/product/service-report.md",
+          "e2e/admin-service-report.spec.ts",
+          "Playwright verificó informe histórico, evidencia, tendencias, Imprimir / Guardar PDF, diálogo de envío con QR y enlace de consulta pública ficticio."
+        ]
+      }
     },
     {
       "order": 18,
