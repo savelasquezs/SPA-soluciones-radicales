@@ -52,5 +52,14 @@
     "output": "clientes-gestion-sedes-v1.mp4",
     "artifact": "documentation-video-clientes-gestion-sedes-v1",
     "metadataTitle": "Gestión de sedes · Manual de usuario"
+  },
+  "areas-plantillas-v1": {
+    "id": "areas-plantillas-v1",
+    "narration": "e2e/documentation/area-templates.narration.json",
+    "spec": "e2e/documentation/area-templates.docs.spec.ts",
+    "storyboard": "e2e/documentation/area-templates.storyboard.md",
+    "output": "areas-plantillas-v1.mp4",
+    "artifact": "documentation-video-areas-plantillas-v1",
+    "metadataTitle": "Áreas y plantillas · Manual de usuario"
   }
 }

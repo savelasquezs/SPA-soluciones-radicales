@@ -1,0 +1,138 @@
+{
+  "title": "Áreas y plantillas",
+  "subtitle": "Distribuciones reutilizables y gestión de áreas",
+  "segments": [
+    {
+      "id": "intro",
+      "text": "En este video aprenderás a organizar las áreas de una sede y reutilizar plantillas."
+    },
+    {
+      "id": "catalog",
+      "text": "En Configuración, abre Plantillas de áreas. Aquí encuentras los conjuntos reutilizables."
+    },
+    {
+      "id": "new",
+      "text": "Selecciona Nueva plantilla para crear una distribución."
+    },
+    {
+      "id": "name",
+      "text": "Asigna un nombre que permita identificar la distribución."
+    },
+    {
+      "id": "global",
+      "text": "Una plantilla global está disponible para todos los clientes de tipo Negocio."
+    },
+    {
+      "id": "private",
+      "text": "Una plantilla privada solo está disponible para el cliente que selecciones."
+    },
+    {
+      "id": "area",
+      "text": "Escribe el nombre de la primera área, por ejemplo, Cocina."
+    },
+    {
+      "id": "add",
+      "text": "Con Agregar puedes incluir más áreas en la misma plantilla."
+    },
+    {
+      "id": "outdoor",
+      "text": "Escribe Patio y marca Exterior para clasificar el área perimetral."
+    },
+    {
+      "id": "save",
+      "text": "Selecciona Crear plantilla para guardar la distribución."
+    },
+    {
+      "id": "edit",
+      "text": "Puedes editar una plantilla desde su nombre o desde la acción Editar."
+    },
+    {
+      "id": "edit-save",
+      "text": "Modifica el nombre o las áreas y selecciona Guardar cambios."
+    },
+    {
+      "id": "deactivate",
+      "text": "Desactivar retira la plantilla de las opciones disponibles sin cambiar las áreas de las sedes."
+    },
+    {
+      "id": "confirm",
+      "text": "Confirma la desactivación. La plantilla aparecerá en Inactivas."
+    },
+    {
+      "id": "reactivate",
+      "text": "Si necesitas reutilizarla, selecciona Reactivar y confirma."
+    },
+    {
+      "id": "site",
+      "text": "En una sede existente, abre la pestaña Áreas para gestionar su distribución."
+    },
+    {
+      "id": "apply",
+      "text": "Selecciona Aplicar plantilla para copiar las áreas faltantes."
+    },
+    {
+      "id": "select",
+      "text": "Escoge una plantilla activa, global o privada de este cliente."
+    },
+    {
+      "id": "copy",
+      "text": "Selecciona Aplicar. Cocina ya existe, así que solo se añade Patio."
+    },
+    {
+      "id": "repeat",
+      "text": "Puedes aplicar nuevamente la plantilla sin duplicar áreas ni modificar su historial."
+    },
+    {
+      "id": "manual",
+      "text": "También puedes crear una sola área con Agregar Área."
+    },
+    {
+      "id": "manual-name",
+      "text": "Escribe el nombre y marca Zona exterior o perimetral únicamente si corresponde."
+    },
+    {
+      "id": "manual-save",
+      "text": "Guarda con Agregar Área y comprueba que aparezca en la lista."
+    },
+    {
+      "id": "area-edit",
+      "text": "Con Editar puedes corregir el nombre de un área de la sede sin alterar la plantilla."
+    },
+    {
+      "id": "area-save",
+      "text": "Realiza el cambio y selecciona Guardar cambios."
+    },
+    {
+      "id": "area-delete",
+      "text": "Eliminar solo borra un área si no tiene historial ni dependencias."
+    },
+    {
+      "id": "delete-confirm",
+      "text": "Si tiene dependencias, el sistema ofrece desactivarla para conservar su historial."
+    },
+    {
+      "id": "delete-empty",
+      "text": "En este ejemplo, el área no tiene dependencias. Confirma Eliminar para retirarla."
+    },
+    {
+      "id": "new-site",
+      "text": "También puedes seleccionar una plantilla al crear una sede desde el cliente."
+    },
+    {
+      "id": "site-fields",
+      "text": "Completa los datos de la nueva sede y su contacto principal."
+    },
+    {
+      "id": "site-template",
+      "text": "En Plantilla de áreas, selecciona la distribución que quieres copiar."
+    },
+    {
+      "id": "site-save",
+      "text": "Al crear la sede, la plantilla se copia junto con sus áreas."
+    },
+    {
+      "id": "outro",
+      "text": "Ahora sabes cómo administrar áreas y reutilizar plantillas sin duplicar información."
+    }
+  ]
+}
