@@ -686,7 +686,7 @@
       "id": "tecnico-puestos-monitoreo-v1",
       "title": "Puestos de monitoreo",
       "scope": "Alta, revisión, trampas, capturas, estados y evidencias; auditar asociación de cebos",
-      "status": "recording",
+      "status": "candidate_validated",
       "branch": "video/tecnico-puestos-monitoreo-v1",
       "commit": "431ec01ff8757ea239c1bdbb03fa1101707439ed",
       "runId": 47834568303,
@@ -716,14 +716,34 @@
             ]
           }
         ]
-      }
+      },
+      "durationSeconds": 67.333333,
+      "codecs": "H.264 + AAC",
+      "resolution": "1920x1080",
+      "expiresAt": "2027-01-06T13:52:33Z",
+      "artifactId": 16065963199,
+      "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47834568303/artifacts/16065963199",
+      "artifactSha256": "15f544f0fbe5be9f8886499a73dfb0131d347c07ce62b35b6d8a1188fb0412d0",
+      "editorialReview": "pending"
     },
     {
       "order": 14,
       "id": "tecnico-hallazgos-v1",
       "title": "Gestión de hallazgos",
       "scope": "Apertura, seguimiento, acciones correctivas, fotos y cierre; auditar sincronización",
-      "status": "pending_audit"
+      "status": "recording",
+      "branch": "video/tecnico-hallazgos-v1",
+      "commit": "f042cab53cb667ccdfd68c2bea972370d9f1b166",
+      "runId": 47835424630,
+      "runUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47835424630",
+      "audit": {
+        "base": "8c373915b3d90de76aaa397bc5b0f047fc9245ca",
+        "evidence": [
+          "docs/product/service-execution.md:193–206",
+          "Seis E2E de producto aprobados, incluida evidencia compartida, recarga offline y reintento de seguimiento por conflicto de versión (e2e/technician-services.spec.ts).",
+          "Playwright verificó guardar observación y evidencia de un criterio con incumplimiento, actualizar un hallazgo anterior y resolverlo con confirmación en modo local."
+        ]
+      }
     },
     {
       "order": 15,
