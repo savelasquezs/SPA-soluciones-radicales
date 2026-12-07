@@ -956,7 +956,7 @@
       "id": "certificados-gestion-v1",
       "title": "Gestión de certificados",
       "scope": "Plantillas Word, variables, vigencias, generación y regeneración, envío",
-      "status": "recording",
+      "status": "candidate_validated",
       "branch": "video/certificados-gestion-v1",
       "commit": "21e54e8e4fb236a901b04c281d7d05a81dbeea8b",
       "runId": 47838686543,
@@ -968,14 +968,34 @@
           "e2e/certificates.spec.ts",
           "Playwright verificó plantillas, prueba PDF, generación, historial y salidas mediante respuestas simuladas."
         ]
-      }
+      },
+      "durationSeconds": 77.24,
+      "codecs": "H.264 + AAC",
+      "resolution": "1920x1080",
+      "expiresAt": "2027-01-06T14:14:18Z",
+      "artifactId": 16066883980,
+      "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47838686543/artifacts/16066883980",
+      "artifactSha256": "bea9529bc71aaf82a2f1d5cb9f97fa005758c2a59cbd3d970c4bc79f0a8eea91",
+      "editorialReview": "pending"
     },
     {
       "order": 19,
       "id": "finanzas-pagos-cartera-v1",
       "title": "Pagos y cartera",
       "scope": "Crédito, anticipos, abonos, saldos, confirmaciones y anulaciones",
-      "status": "pending_audit"
+      "status": "recording",
+      "branch": "video/finanzas-pagos-cartera-v1",
+      "commit": "009af3a9cfc6209a0d29f3fca6c12dede8b91914",
+      "runId": 47839536504,
+      "runUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47839536504",
+      "audit": {
+        "base": "8c373915b3d90de76aaa397bc5b0f047fc9245ca",
+        "evidence": [
+          "docs/product/payments-cash-receivables.md",
+          "e2e/fixtures/finance.ts",
+          "Playwright verificó cartera, crédito, abono, anticipo y anulaciones con datos ficticios."
+        ]
+      }
     },
     {
       "order": 20,
