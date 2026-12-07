@@ -131,16 +131,26 @@ test('video: primeros pasos', async ({ page }) => {
   })
   const menu = page.locator('.account-control--topbar')
   const account = menu.locator('summary')
-  const appearance = menu.getByRole('group', { name: 'Tema de la aplicación' })
-  await narrate('account-menu', async clock => { await clock.until(.35); await demoClick(account); await expect(menu.getByRole('link', { name: 'Mi perfil' })).toBeVisible() })
+  const appearance = page.getByLabel('Apariencia', { exact: true })
+  await narrate('account-menu', async clock => {
+    await clock.until(.35); await demoClick(account)
+    await expect(menu.getByRole('link', { name: 'Mi perfil' })).toBeVisible()
+  })
+  // Desktop uses a native theme select in the top bar. The account-menu
+  // appearance buttons are intentionally hidden above 1024px.
+  await page.keyboard.press('Escape')
+  await expect(menu.getByRole('link', { name: 'Mi perfil' })).toBeHidden()
   await narrate('appearance', async clock => {
-    await clock.until(.16); await pointAt(appearance.getByRole('button', { name: 'Claro', exact: true }), 400)
-    await clock.until(.38); await pointAt(appearance.getByRole('button', { name: 'Oscuro', exact: true }), 400)
-    await clock.until(.62); await pointAt(appearance.getByRole('button', { name: 'Sistema', exact: true }), 400)
-    await clock.until(.8); await demoClick(appearance.getByRole('button', { name: 'Claro', exact: true }))
+    await clock.until(.24); await pointAt(appearance, 850)
+    await clock.until(.68); await appearance.selectOption('light')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   })
-  await narrate('restore-theme', async clock => { await clock.until(.55); await demoClick(appearance.getByRole('button', { name: 'Oscuro', exact: true })); await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark') })
+  await narrate('restore-theme', async clock => {
+    await clock.until(.35); await moveCursor(appearance); await appearance.selectOption('dark')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  })
+  await demoClick(account)
+  await expect(menu.getByRole('link', { name: 'Mi perfil' })).toBeVisible()
   await narrate('open-profile', async clock => {
     await clock.until(.33); await demoClick(menu.getByRole('link', { name: 'Mi perfil' }))
     await expect(page.getByRole('heading', { name: 'Mi perfil', exact: true })).toBeVisible()

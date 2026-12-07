@@ -26,8 +26,8 @@ Ana Demostración, ana@solucionesradicales.test, celular 300 555 0198. Usuario c
 | period | Resumen administrativo. | Cambiar Período a siete días. | Puedes cambiar el período de consulta desde el selector superior. |
 | navigation | Resumen y barra lateral. | Señalar los tres grupos de navegación. | El menú principal agrupa Operación, Gestión y Administración. Desde aquí puedes acceder a los módulos disponibles para tu rol. |
 | account-menu | Resumen administrativo. | Abrir menú de cuenta. | Abre el menú de tu cuenta desde tu nombre para consultar el perfil y las opciones de sesión. |
-| appearance | Menú de cuenta abierto. | Mostrar Claro, Oscuro y Sistema; cambiar a Claro. | En Apariencia puedes elegir el tema Claro, Oscuro o el del Sistema. |
-| restore-theme | Menú de cuenta en claro. | Restaurar Oscuro. | Tu preferencia visual se aplica inmediatamente. Puedes volver al tema Oscuro cuando quieras. |
+| appearance | Resumen, menú de cuenta cerrado. | Señalar el selector Apariencia de la cabecera de escritorio y cambiar a Claro. | En Apariencia puedes elegir el tema Claro, Oscuro o el del Sistema. |
+| restore-theme | Resumen en claro. | Restaurar Oscuro desde la cabecera. | Tu preferencia visual se aplica inmediatamente. Puedes volver al tema Oscuro cuando quieras. |
 | open-profile | Menú de cuenta abierto. | Abrir Mi perfil. | Selecciona Mi perfil para consultar y actualizar tus datos personales. |
 | profile-data | Mi perfil cargado. | Señalar los datos y escribir celular ficticio. | En Información personal puedes modificar tu nombre y celular. Aquí vamos a registrar un celular de demostración. |
 | save-profile | Formulario modificado. | Guardar y comprobar confirmación. | Presiona Guardar datos para confirmar los cambios. El sistema te informa si se guardaron correctamente. |
