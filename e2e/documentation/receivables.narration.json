@@ -1,0 +1,15 @@
+{
+  "title":"Pagos y cartera",
+  "subtitle":"Crédito, anticipos, abonos y revisión",
+  "segments":[
+    {"id":"intro","text":"Aprende a consultar una cuenta, aplicar un abono y revisar los cobros que reporta el equipo."},
+    {"id":"account","text":"En Pagos y caja, abre Cartera y selecciona el cliente. Allí se consolidan los saldos de sus sedes."},
+    {"id":"terms","text":"En Condiciones, elige Por servicio o Crédito y registra el plazo. La modalidad de crédito acumula lo que ya se realizó."},
+    {"id":"balance","text":"Revisa el valor de cada servicio, lo abonado y lo pendiente. Un pago para una visita programada figura como anticipo."},
+    {"id":"allocate","text":"Selecciona Registrar abono. Elige el método y distribuye el importe entre los servicios que cubre el pago."},
+    {"id":"save","text":"Comprueba el total y confirma el pago. El saldo y los anticipos muestran los importes aplicados."},
+    {"id":"review","text":"En Movimientos, revisa los cobros que reportó el técnico. Valida la recepción real antes de confirmar."},
+    {"id":"annul","text":"Si debes corregir un cobro confirmado, usa Anular e indica el motivo. Se conserva el registro en el historial."},
+    {"id":"outro","text":"Ya puedes controlar la cartera y dejar trazabilidad de cada abono y corrección."}
+  ]
+}

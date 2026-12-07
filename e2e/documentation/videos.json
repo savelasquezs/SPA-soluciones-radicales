@@ -52,5 +52,14 @@
     "output": "clientes-gestion-sedes-v1.mp4",
     "artifact": "documentation-video-clientes-gestion-sedes-v1",
     "metadataTitle": "Gestión de sedes · Manual de usuario"
+  },
+  "finanzas-pagos-cartera-v1": {
+    "id": "finanzas-pagos-cartera-v1",
+    "narration": "e2e/documentation/receivables.narration.json",
+    "spec": "e2e/documentation/receivables.docs.spec.ts",
+    "storyboard": "e2e/documentation/receivables.storyboard.md",
+    "output": "finanzas-pagos-cartera-v1.mp4",
+    "artifact": "documentation-video-finanzas-pagos-cartera-v1",
+    "metadataTitle": "Pagos y cartera · Manual de usuario"
   }
 }
