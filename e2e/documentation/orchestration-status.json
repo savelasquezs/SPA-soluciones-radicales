@@ -1060,7 +1060,7 @@
       "id": "finanzas-caja-tecnicos-v1",
       "title": "Caja de técnicos",
       "scope": "Reportes, comprobantes, entregas y saldo",
-      "status": "recording",
+      "status": "candidate_validated",
       "branch": "video/finanzas-caja-tecnicos-v1",
       "commit": "cc7b65eb94f64e4eba60690bd0b69b4a9fcf3396",
       "runId": 47841671575,
@@ -1080,7 +1080,15 @@
           "observation": "El navegador recargó la pantalla al iniciar la carga del comprobante y la prueba no recibió la confirmación del POST.",
           "recovery": "La grabación de demostración usa un build estático y recupera sin cambios las nueve pistas Chirp verificadas del primer ZIP."
         }
-      }
+      },
+      "durationSeconds": 75.733333,
+      "codecs": "H.264 + AAC",
+      "resolution": "1920x1080",
+      "expiresAt": "2027-01-06T14:29:19Z",
+      "artifactId": 16070810108,
+      "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47841671575/artifacts/16070810108",
+      "artifactSha256": "682379dd46810e6735af04f8ee704849cb48fddec4086973ba905b7064e3901d",
+      "editorialReview": "pending"
     },
     {
       "order": 21,
