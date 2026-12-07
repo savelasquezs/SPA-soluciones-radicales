@@ -50,6 +50,8 @@ export function publicReportData(data: ServiceResultsData): ServiceResultsData {
       hallazgos: area.hallazgos.map(item => ({
         ...item, criterioId: item.criterioId && area.criterios.some(criterion => criterion.criterioId === item.criterioId)
           ? 'criterion:' + (area.criterios.findIndex(criterion => criterion.criterioId === item.criterioId) + 1) : null, fotos: item.fotos.map(key).filter(Boolean),
+        evaluacionAperturaId: item.evaluacionAperturaId && area.criterios.some(criterion => criterion.id === item.evaluacionAperturaId)
+          ? String(area.criterios.findIndex(criterion => criterion.id === item.evaluacionAperturaId) + 1) : null,
         seguimientos:item.seguimientos.map(review=>({...review,fotos:review.fotos.map(key).filter(Boolean)})),
       })),
     })),

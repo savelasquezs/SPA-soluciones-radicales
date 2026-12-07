@@ -1,4 +1,5 @@
 import { isServiceId } from '@/helpers/adminServices'
+import { validServiceClosureNotes } from '@/helpers/technicianServices'
 import { offlineDatabase } from '@/services/offlineDatabase'
 import type { TechnicianMutation } from '@/types/technicianServices'
 
@@ -50,7 +51,7 @@ function validMutation(value: unknown, actorId?: string, serviceId?: string): va
     && record.nombre.trim().length > 0 && record.nombre.length <= 150
     && typeof record.esExterna === 'boolean'
     && Array.isArray(record.criteria)
-    && record.criteria.length > 0 && record.criteria.length <= 500
+    && record.criteria.length <= 500
     && new Set(record.criteria.map(item => item.id)).size === record.criteria.length
     && new Set(record.criteria.map(item => item.criterioId)).size === record.criteria.length
     && record.criteria.every(item => isServiceId(item.id) && isServiceId(item.criterioId))
@@ -103,9 +104,9 @@ function validMutation(value: unknown, actorId?: string, serviceId?: string): va
   if (record.kind === 'DEVICE_CREATE') return isServiceId(record.areaId)
     && isServiceId(record.permanentDeviceId)
     && isServiceId(record.serviceDeviceId)
-    && typeof record.numero === 'string' && record.numero.trim().length > 0 && record.numero.length <= 100
+    && (record.numero === undefined || (typeof record.numero === 'string' && record.numero.trim().length > 0 && record.numero.length <= 100))
     && typeof record.tipoCodigo === 'string' && record.tipoCodigo.trim().length > 0 && record.tipoCodigo.length <= 160
-    && typeof record.ubicacion === 'string' && record.ubicacion.trim().length > 0 && record.ubicacion.length <= 500
+    && typeof record.ubicacion === 'string' && record.ubicacion.length <= 500
   if (record.kind === 'FINDING_CREATE') return isServiceId(record.areaId)
     && isServiceId(record.findingId)
     && typeof record.descripcion === 'string' && record.descripcion.trim().length > 0 && record.descripcion.length <= 2_000
@@ -132,6 +133,7 @@ function validMutation(value: unknown, actorId?: string, serviceId?: string): va
     && (record.technicianStoragePath === null || typeof record.technicianStoragePath === 'string')
     && (record.clientStoragePath === null || typeof record.clientStoragePath === 'string')
     && typeof record.clientName === 'string' && record.clientName.trim().length > 0 && record.clientName.length <= 200
+    && (record.closureNotes === undefined || validServiceClosureNotes(record.closureNotes))
   if (record.kind === 'DEVICE_REVIEW') return isServiceId(record.areaId)
     && isServiceId(record.serviceDeviceId)
     && isServiceId(record.reviewId)

@@ -467,7 +467,9 @@ test('weekly calendar highlights every service state and preserves accent on hov
   for(const [index,state] of states.entries()) {
     const event=calendar.locator('.svc-week-calendar__event--'+state)
     await expect(event).toHaveCount(1)
-    await expect(event).toHaveCSS('border-left-width','4px')
+    const widthDifference=await event.evaluate(element =>
+      Math.abs(Number.parseFloat(getComputedStyle(element).borderLeftWidth)-4)*devicePixelRatio)
+    expect(widthDifference).toBeLessThan(1)
     const accent=await event.evaluate(element=>getComputedStyle(element).borderLeftColor)
     colors.push(accent)
     const indicator=event.locator('.svc-week-calendar__popover-state')

@@ -19,7 +19,8 @@ import { claimTechnicianService, createTechnicianVehicle, saveTechnicianVehicles
 import type { DeviceState } from '../../src/types/technicianServices'
 import { getTechnicianPackage, listTechnicianHistory, listTechnicianServices } from '../../functions/api/technician-services/queries'
 import { loadServiceResultsData } from '../../functions/api/service-results/data'
-import { findSiteEvidence } from '../../functions/api/site-insights/queries'
+import { findSiteEvidence, listSiteFindings } from '../../functions/api/site-insights/queries'
+import { getService } from '../../functions/api/services/queries'
 
 const target = new URL(process.env.TEST_DATABASE_URL ?? '')
 if (process.env.CI !== 'true' || !['localhost', '127.0.0.1'].includes(target.hostname) || target.pathname !== '/sr_certificates_test') throw new Error('Ephemeral CI database required')
@@ -547,6 +548,25 @@ describe('technician service execution · real PostgreSQL', () => {
     await expect(transaction(client => createTechnicianDevice(client, value.technician, value.service, phoneId, session.lock.token,
       area.id, randomUUID(), randomUUID(), { ...input, numero: 'D-01' }))).rejects.toMatchObject({ code: 'DEVICE_NUMBER_CONFLICT' })
     expect(Number((await pool.query("select count(*) from public.auditoria where registro_id=$1 and accion='SERVICIO_DISPOSITIVO_CREADO'", [value.service])).rows[0].count)).toBe(1)
+    for (const serviceArea of session.package.areas) {
+      for (const criterion of serviceArea.criterios) {
+        await transaction(client => saveTechnicianCriterionEvaluation(client, value.technician, value.service,
+          phoneId, session.lock.token, criterion.id, criterion.version, 'C', ''))
+      }
+    }
+    const finish = () => transaction(client => finalizeTechnicianService(client, value.technician, value.service,
+      phoneId, session.lock.token, 'services/tech.png', 'services/client.png', 'Cliente de prueba'))
+    await expect(finish()).rejects.toMatchObject({ code: 'SERVICE_INCOMPLETE' })
+    await transaction(client => saveTechnicianDeviceReview(client, value.technician, value.service, phoneId,
+      session.lock.token, area.dispositivos[0]!.id, randomUUID(), 0,
+      { estadoObservado: 'ACTIVO', capturas: [], consumo: '', productoQuimico: '', antidoto: '', observaciones: '' }, null))
+    const completed = await finish()
+    expect(completed.package.service.estado).toBe('FINALIZADO')
+    expect(completed.package.areas.flatMap(item => item.dispositivos).find(device => device.id === serviceDeviceId))
+      .toMatchObject({ creadoDuranteServicio: true, revisado: false, revision: null })
+    const report = await transaction(client => loadServiceResultsData(client, value.service))
+    expect(report.areas.flatMap(item => item.puntos).find(point => point.numero === 'D-02'))
+      .toMatchObject({ instalado: true, estado: null, capturas: [] })
   })
 
   it('keeps one persistent mobile editor until an administrator releases the service', async () => {
@@ -638,6 +658,48 @@ describe('atomic automatic certificates · real PostgreSQL, simulated PDF and R2
 
 
 describe('criterion-linked findings · local PostgreSQL', () => {
+  it('creates and updates one finding as part of saving an observed criterion with photos', async () => {
+    const value = await fixture(), phone = randomUUID()
+    const session = await transaction(client => startTechnicianService(client, value.technician, value.service, 1, phone))
+    const area = session.package.areas.find(item => item.areaId === value.internalArea)!
+    const criterion = area.criterios.find(item => item.criterioId === value.generalCriterion)!
+    const photo = `services/${value.service}/criteria/${criterion.id}/evidence/photo.jpg`
+    const save = (version: number, observation: string, paths: string[]) => transaction(client =>
+      saveTechnicianCriterionEvaluation(client, value.technician, value.service, phone, session.lock.token,
+        criterion.id, version, 'NC', observation, paths, true))
+    await expect(save(criterion.version, '  ', [photo])).rejects.toMatchObject({ code: 'VALIDATION' })
+    const withoutPhoto = await save(criterion.version, 'Observación sin foto', [])
+    expect(withoutPhoto.finding).toBeUndefined()
+    const first = await save(withoutPhoto.criterion.version, 'Se observa una abertura', [photo])
+    expect(first.finding).toMatchObject({ evaluacionAperturaId: criterion.id, descripcion: 'Se observa una abertura', evidenciasAperturaStoragePaths: [photo] })
+    const second = await save(first.criterion.version, 'Abertura junto a la puerta', [photo])
+    expect(second.finding).toMatchObject({ id: first.finding!.id, descripcion: 'Abertura junto a la puerta' })
+    const stored = await pool.query('select id from public.hallazgos where evaluacion_apertura_id=$1', [criterion.id])
+    expect(stored.rows).toEqual([{ id: first.finding!.id }])
+  })
+
+  it('accepts a confirmed resolution without a new photograph and saves the review', async () => {
+    const value = await fixture(), phone = randomUUID(), previous = randomUUID(), findingId = randomUUID()
+    await pool.query(`insert into public.servicios(id,sede_id,tipo_servicio,estado,inicio_programado,fin_programado,inicio_real,
+      creado_por_id,tecnico_responsable_id,valor_servicio)
+      select $2,sede_id,tipo_servicio,'EN_PROCESO',inicio_programado-interval '20 days',
+      fin_programado-interval '20 days',now()-interval '20 days',creado_por_id,tecnico_responsable_id,0
+      from public.servicios where id=$1`, [value.service, previous])
+    await pool.query(`insert into public.hallazgos(id,sede_id,area_id,servicio_apertura_id,fecha_apertura,
+      descripcion,recomendacion_accion,estado,responsable_nombre)
+      select $2,sede_id,$3,$4,now()-interval '19 days','Abertura','Revisar','ABIERTO','Responsable'
+      from public.servicios where id=$1`, [value.service, findingId, value.internalArea, previous])
+    const session = await transaction(client => startTechnicianService(client, value.technician, value.service, 1, phone))
+    const area = session.package.areas.find(item => item.areaId === value.internalArea)!
+    const close = (confirmResolved: boolean) => transaction(client => saveTechnicianFindingStatus(client, value.technician,
+      value.service, phone, session.lock.token, area.id, findingId, 1, { estado: 'CERRADO', observacionCierre: '', confirmResolved }, []))
+    await expect(close(false)).rejects.toMatchObject({ code: 'VALIDATION' })
+    const result = await close(true)
+    expect(result.finding).toMatchObject({ estado: 'CERRADO', servicioCierreId: value.service, resultadoSeguimiento: 'CERRADO' })
+    const saved = await pool.query('select cierre_confirmado,evidencias_cierre_storage_paths from public.hallazgos where id=$1', [findingId])
+    expect(saved.rows).toEqual([{ cierre_confirmado: true, evidencias_cierre_storage_paths: [] }])
+  })
+
   it('keeps criterion snapshots, shares evidence and protects the file after unlinking the evaluation', async () => {
     const value = await fixture(), phone = randomUUID(), first = randomUUID(), second = randomUUID()
     const session = await transaction(client => startTechnicianService(client, value.technician, value.service, 1, phone))
@@ -672,14 +734,22 @@ describe('criterion-linked findings · local PostgreSQL', () => {
       for (const device of currentArea.dispositivos) await transaction(client => saveTechnicianDeviceReview(client,value.technician,value.service,
         phone,session.lock.token,device.id,randomUUID(),0,{estadoObservado:'ACTIVO',capturas:[],consumo:'',productoQuimico:'',antidoto:'',observaciones:''},null))
     }
+    const closureNotes = ['Coordinar el ingreso con mantenimiento.']
     await transaction(client => finalizeTechnicianService(client,value.technician,value.service,phone,session.lock.token,
-      'services/synthetic-tech.png','services/synthetic-client.png','Cliente'))
+      'services/synthetic-tech.png','services/synthetic-client.png','Cliente',closureNotes))
     const retained = await pool.query("select category,expires_at > now() + interval '11 months' as protected from private.storage_retention_candidates where storage_path=$1",[path])
     expect(retained.rows).toEqual([{category:'FINDING_OPENING',protected:true}])
     const report = await transaction(client => loadServiceResultsData(client,value.service))
+    expect(report.closureNotes).toEqual(closureNotes)
+    expect((await transaction(client => getService(client,value.service))).closureNotes).toEqual(closureNotes)
     expect(report.areas.flatMap(item => item.hallazgos)).toEqual([
-      expect.objectContaining({criterioId:value.generalCriterion,criterioNombre:criterion.nombre,fotos:[path],estado:'ABIERTO'}),
-      expect.objectContaining({criterioId:value.generalCriterion,criterioNombre:criterion.nombre,fotos:[path],estado:'ABIERTO'}),
+      expect.objectContaining({criterioId:value.generalCriterion,criterioNombre:criterion.nombre,evaluacionAperturaId:criterion.id,fotos:[path],estado:'ABIERTO'}),
+      expect.objectContaining({criterioId:value.generalCriterion,criterioNombre:criterion.nombre,evaluacionAperturaId:criterion.id,fotos:[path],estado:'ABIERTO'}),
     ])
+    const { id: siteId } = (await pool.query<{id:string}>('select sede_id as id from public.servicios where id=$1',[value.service])).rows[0]!
+    const matches = await transaction(client => listSiteFindings(client,siteId,{
+      page:1,search:criterion.nombre,area:'',state:'PENDING',active:'',trap:'',from:'',to:'',
+    }))
+    expect(matches.items.map(item=>item.id).sort()).toEqual([first,second].sort())
   })
 })

@@ -7,7 +7,6 @@ import BaseInput from '@/components/base/BaseInput.vue'
 import LoadingSkeleton from '@/components/base/LoadingSkeleton.vue'
 import StatusPanel from '@/components/base/StatusPanel.vue'
 import ServicePage from '@/components/domain/services/ServicePage.vue'
-import TechnicianServiceNavigation from '@/components/domain/services/TechnicianServiceNavigation.vue'
 import { orderedTechnicianAreas } from '@/helpers/technicianServices'
 import { useNetworkStatus } from '@/composables/useNetworkStatus'
 import { useTechnicianServicesStore } from '@/stores/technicianServices'
@@ -143,8 +142,7 @@ function openPrevious(): void {
     <LoadingSkeleton v-if="loading" label="Preparando vehículos" :rows="5" />
     <StatusPanel v-else-if="error && !context" tone="danger" title="Vehículos no disponibles" :message="error" />
     <template v-else-if="context">
-      <TechnicianServiceNavigation :service-id="serviceId" active="vehicles"
-        :vehicles-enabled="context.vehiclesEnabled" :first-area-id="firstAreaId" />
+
       <StatusPanel v-if="!context.vehiclesEnabled" tone="neutral" compact title="No aplica"
         message="Esta sede no requiere registro de vehículos." />
       <template v-else>

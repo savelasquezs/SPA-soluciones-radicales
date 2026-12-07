@@ -123,6 +123,7 @@ export interface ServiceExecutionLock {
   acquiredAt: string
 }
 export interface AdminService extends ServiceLink {
+  closureNotes?: string[]
   clientId: string
   clienteNombre: string
   sedeId: string

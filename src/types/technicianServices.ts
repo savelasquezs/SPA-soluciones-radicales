@@ -91,7 +91,7 @@ export interface TechnicianDeviceTypeSnapshot {
 }
 
 export interface TechnicianDeviceCreationInput {
-  numero: string
+  numero?: string
   tipoCodigo: string
   ubicacion: string
 }
@@ -172,6 +172,7 @@ export interface TechnicianFindingCreateInput {
 }
 
 export interface TechnicianFindingStatusInput {
+  confirmResolved?: boolean
   criterionId?: string
   sharedEvidenceStoragePaths?: string[]
   useCriterionEvidence?: boolean
@@ -213,6 +214,7 @@ export interface TechnicianSiteAreaCreationInput {
 
 export interface TechnicianSiteAreaCreationResult {
   area: TechnicianArea
+  areaCriteriaCatalog?: TechnicianAreaCriterionTemplate[]
 }
 
 export interface TechnicianVehicle {
@@ -239,6 +241,7 @@ export interface TechnicianServicePackage {
   attendedVehicleIds: string[] | null
   /** Unsaved checklist kept on the same device, even across navigation or offline reload. */
   vehicleDraftIds?: string[]
+  closureNotes?: string[]
   signatures: TechnicianServiceSignatures
 }
 
@@ -313,6 +316,7 @@ export interface TechnicianSiteAreaCreationMutation extends TechnicianMutationBa
   areaId: string
   /** Snapshot identity only for recording this visit's evidence. */
   serviceAreaId: string
+  /** Empty when an older package leaves criterion assignment to the server. */
   criteria: Array<{ id: string; criterioId: string }>
 }
 
@@ -325,6 +329,7 @@ export interface TechnicianAreaOrderMutation extends TechnicianMutationBase {
 
 export interface TechnicianCriterionEvaluationResult {
   criterion: TechnicianCriterion
+  finding?: TechnicianFinding
   removedEvidenceStoragePaths: string[]
 }
 
@@ -334,6 +339,7 @@ export interface TechnicianCriterionEvaluationMutation extends TechnicianMutatio
   criterionId: string
   evaluation: MipEvaluation
   observation: string
+  trackFinding?: boolean
   evidences: TechnicianCriterionEvidenceMutation[]
   retainedEvidenceStoragePaths: string[]
   version: number
@@ -441,6 +447,7 @@ export interface TechnicianServiceFinalizeMutation extends TechnicianMutationBas
   technicianStoragePath: string | null
   clientStoragePath: string | null
   clientName: string
+  closureNotes?: string[]
 }
 
 export interface TechnicianMediaDraft {

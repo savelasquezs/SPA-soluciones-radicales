@@ -1,5 +1,39 @@
-import type { DeviceState, TechnicianArea, TechnicianPackageCache, TechnicianServiceSummary } from '../types/technicianServices'
+import type { RouteLocationRaw } from 'vue-router'
+import type { DeviceState, TechnicianArea, TechnicianDevice, TechnicianMutation, TechnicianPackageCache, TechnicianServiceSummary } from '../types/technicianServices'
 import { compareServiceHistory } from './adminServices'
+
+export const closureNoteLimit = 20
+export const closureNoteLength = 2_000
+
+export function validServiceClosureNotes(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length <= closureNoteLimit
+    && value.every(note => typeof note === 'string' && note.trim().length > 0 && note.length <= closureNoteLength && !note.includes('\0'))
+}
+
+export function technicianConflictDestination(conflict: TechnicianMutation): RouteLocationRaw {
+  const params = { id: conflict.serviceId }
+  if (conflict.kind === 'AREA_ORDER') return { name: 'technician-service-area-order', params }
+  if (conflict.kind === 'SERVICE_FINALIZE') return { name: 'technician-service-review', params, hash: '#signatures-title' }
+
+  if (conflict.kind === 'VEHICLE_CREATE' || conflict.kind === 'VEHICLE_SELECTION') return { name: 'technician-service-vehicles', params }
+  if (conflict.kind === 'AREA_CREATE') return {
+    name: 'technician-service-area', params: { ...params, areaId: conflict.serviceAreaId }, query: { editArea: '1' },
+  }
+
+  const location = { name: 'technician-service-area', params: { ...params, areaId: conflict.areaId } }
+  switch (conflict.kind) {
+    case 'AREA_ACCESS':
+      return { ...location, query: { focus: conflict.areaId } }
+    case 'CRITERION_EVALUATION':
+      return { ...location, query: { tab: 'criteria', focus: conflict.criterionId } }
+    case 'DEVICE_CREATE':
+    case 'DEVICE_REVIEW':
+      return { ...location, query: { tab: 'points', focus: conflict.serviceDeviceId } }
+    case 'FINDING_CREATE':
+    case 'FINDING_STATUS':
+      return { ...location, query: { tab: 'criteria', focus: conflict.findingId } }
+  }
+}
 
 export function technicianServiceStateLabel(state: TechnicianServiceSummary['estado']): string {
   return ({ PROGRAMADO: 'Programado', EN_PROCESO: 'En proceso', FINALIZADO: 'Finalizado', CANCELADO: 'Cancelado' } as const)[state] ?? state
@@ -51,12 +85,16 @@ export function technicianFindingPending(finding: TechnicianArea['hallazgos'][nu
 }
 
 export type TechnicianAreaIssue = { tab: 'criteria' | 'points'; id: string; message: string }
+export function technicianDeviceReviewPending(device: TechnicianDevice): boolean {
+  return !device.creadoDuranteServicio && !device.revisado
+}
+
 export function technicianAreaIssues(area: TechnicianArea, serviceId: string): TechnicianAreaIssue[] {
   if (area.sinAcceso) return []
   return [
     ...area.criterios.filter(criterion => !criterion.evaluacion)
       .map(criterion => ({ tab: 'criteria' as const, id: criterion.id, message: 'Debes evaluar este criterio para continuar.' })),
-    ...area.dispositivos.filter(device => !device.revisado)
+    ...area.dispositivos.filter(technicianDeviceReviewPending)
       .map(device => ({ tab: 'points' as const, id: device.id, message: 'Revisa este puesto antes de continuar.' })),
     ...area.hallazgos.filter(finding => technicianFindingPending(finding, serviceId))
       .map(finding => ({ tab: 'criteria' as const, id: finding.id, message: 'Indica si este hallazgo sigue igual, está en proceso o se cerró.' })),
@@ -67,7 +105,7 @@ export function technicianAreaResolved(area: TechnicianArea, serviceId?: string)
   if (area.sinAcceso) return Boolean(area.sinAccesoDescripcion?.trim() && (area.sinAccesoFotoStoragePath || area.sinAccesoFotoLocalId))
   return area.criterios.length > 0
     && area.criterios.every(criterion => criterion.evaluacion)
-    && area.dispositivos.every(device => device.revisado)
+    && !area.dispositivos.some(technicianDeviceReviewPending)
     && (!serviceId || area.hallazgos.every(finding => !technicianFindingPending(finding, serviceId)))
 }
 

@@ -143,7 +143,7 @@ const y=(value:number)=>geometry.bottom-value/props.chart.max*(geometry.bottom-g
           <template v-else-if="selectedBar&&selectedBar.count>0">
             <span>{{ selectedBar.name }}: <strong>{{ countFormat.format(selectedBar.count) }}</strong> capturas</span>
             <div v-for="(place,index) in locations.slice(0,3)" :key="index" class="report-species-figure__place">
-              {{ place.area }} · Puesto {{ place.puesto }} · {{ place.ubicacion }}: {{ place.cantidad }}
+              {{ place.area }} · Puesto {{ place.puesto }}<template v-if="place.ubicacion"> · {{ place.ubicacion }}</template> · {{ place.cantidad }}
             </div>
             <small v-if="locations.length>3">Hay {{ locations.length-3 }} puesto(s) más. Amplía la gráfica para verlos.</small>
             <small v-if="!locations.length">El desglose por ubicación no está disponible en esta versión del informe.</small>
@@ -166,7 +166,7 @@ const y=(value:number)=>geometry.bottom-value/props.chart.max*(geometry.bottom-g
           <thead><tr><th>Área y ubicación</th><th>Especie</th><th>Cantidad</th></tr></thead>
           <tbody>
             <tr v-for="(entry,index) in fullLocations" :key="index">
-              <td><strong>{{ entry.area }}</strong><small>Puesto {{ entry.puesto }} · {{ entry.ubicacion }}</small></td>
+              <td><strong>{{ entry.area }}</strong><small>Puesto {{ entry.puesto }}<template v-if="entry.ubicacion"> · {{ entry.ubicacion }}</template></small></td>
               <td>{{ entry.plagaNombreSnapshot }}</td><td class="report-species-figure__numeric">{{ countFormat.format(entry.cantidad) }}</td>
             </tr>
           </tbody>

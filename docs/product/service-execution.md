@@ -152,17 +152,17 @@ El Técnico puede registrar una nueva Área **de la Sede** mientras ejecuta un S
 
 Para poder evaluarla durante esa misma visita, se genera de manera automática y transaccional el snapshot técnico en `servicio_areas` y sus criterios MIP aplicables. Esa fila es únicamente evidencia histórica de la visita, no una segunda Área administrable. La nueva Área se incorpora al final del recorrido, sin alterar el orden de las anteriores ni modificar los snapshots de Servicios ya iniciados/finalizados. Las visitas futuras la tomarán de la Sede con sus criterios vigentes.
 
-Al trabajar sin conexión, la nueva Área y sus respuestas se conservan en el paquete y la outbox idempotente de ese celular. Primero se sincroniza el alta permanente en la Sede y su snapshot de la visita, luego los cambios relacionados. El usuario ve claramente si está pendiente de sincronizar; no se promete guardado remoto antes de su confirmación. No se permiten duplicados de nombre en la Sede (tampoco si el Área está inactiva); el servidor valida la asignación del Técnico, el bloqueo del celular, el estado del Servicio y los criterios aplicables. Los errores se resuelven sin perder silenciosamente los datos locales.
+Al trabajar sin conexión, la nueva Área y sus respuestas se conservan en el paquete y la outbox idempotente de ese celular. Si la copia del Servicio aún no tiene el catálogo MIP, el Área se guarda localmente y sus criterios se cargan al sincronizar. Primero se sincroniza el alta permanente en la Sede y su snapshot de la visita, luego los cambios relacionados. El usuario ve si está pendiente de sincronizar. No se permiten duplicados de nombre en la Sede, incluidas las Áreas inactivas. El servidor valida la asignación del Técnico, el bloqueo del celular, el estado del Servicio y los criterios aplicables. Los errores se resuelven sin perder los datos locales.
 
 ## Monitoreo y puestos de monitoreo
 
 Un Puesto de monitoreo es una identidad permanente de una Sede y un Área. El modelo funcional aprobado separa el puesto de sus componentes: puede contener una Trampa, un Producto de cebo o ambos. La creación/asignación del Producto al puesto se implementará en la siguiente entrega de este mismo flujo; no se vuelve a capturar como texto libre durante la revisión.
 
-En la revisión actual, la Trampa concentra estado observado y evidencias de plagas. Una plaga no seleccionada equivale a cero/no evidenciada; solo se persisten cantidades positivas. La fotografía del puesto está siempre disponible y sigue siendo obligatoria cuando una Trampa cambia desde su estado congelado a Dañada o Fuera de uso.
+En la revisión actual, la Trampa concentra estado observado y evidencias de plagas. Cada plaga aplicable tiene un campo de cantidad. Su nombre sube al enfocar el campo y permanece arriba mientras haya un valor. Un campo vacío o con cero indica que no hubo captura; solo se persisten cantidades positivas. La fotografía del puesto está siempre disponible y sigue siendo obligatoria cuando una Trampa cambia desde su estado congelado a Dañada o Fuera de uso.
 
 Cuando el puesto tenga un Producto de cebo asociado desde el catálogo, su revisión mostrará únicamente la información operativa que corresponda, principalmente el consumo. Producto y antídoto proceden del catálogo/snapshot y no se solicitan manualmente al Técnico.
 
-Cada Servicio Principal crea una revisión del Puesto de monitoreo. La revisión conserva, según aplique:
+Cada Servicio Principal exige una revisión de los puestos que ya estaban instalados al iniciar. La revisión conserva, según aplique:
 
 - estado observado de la Trampa;
 - plagas evidenciadas y cantidades positivas;
@@ -172,7 +172,7 @@ Cada Servicio Principal crea una revisión del Puesto de monitoreo. La revisión
 
 Todos los Puestos de monitoreo congelados del Servicio deben quedar revisados. La primera versión no contempla una excepción de «Puesto de monitoreo inaccesible». La fotografía es obligatoria únicamente cuando el estado observado cambia desde el estado congelado a `DANADO` o `FUERA_DE_USO`; permanecer en uno de esos estados no exige una fotografía nueva por sí solo.
 
-El Técnico puede crear un nuevo Puesto de monitoreo desde el Área durante la ejecución cuando corresponda. El nuevo registro queda disponible como punto permanente para Servicios posteriores.
+El Técnico puede crear un nuevo Puesto de monitoreo desde el Área, incluso sin conexión. Selecciona la Trampa y puede dejar la ubicación vacía. El puesto se registra como instalado, sin capturas ni revisión obligatoria en esa visita. Al sincronizar, el servidor asigna el siguiente número natural de la Sede. Los números existentes se conservan y los códigos históricos como D-03 cuentan por su parte numérica. El nuevo puesto queda disponible para su primera revisión en un Servicio posterior.
 
 Las Plagas disponibles para una revisión se derivan de la clasificación de monitoreo del tipo de Puesto de monitoreo:
 
@@ -191,13 +191,13 @@ El Técnico ve los Productos en solo lectura. La dosis y los métodos visibles a
 
 ## Hallazgos integrados en los criterios
 
-Decisión aprobada el 26 de octubre de 2026. Cada Área tiene dos pestañas: **Criterios y hallazgos** y **Puestos**. La navegación libre conserva borradores; el avance guiado comprueba primero evaluaciones y seguimientos y, al salir de Puestos, el Área completa.
+Cada Área tiene dos pestañas, **Criterios** y **Puestos**. La navegación conserva borradores. El avance guiado comprueba las evaluaciones, las revisiones pendientes y los puestos.
 
-Un criterio puede tener varios hallazgos. El Técnico captura observación y fotos una sola vez y elige explícitamente **Registrar hallazgo** dentro del criterio. La descripción se precarga con lo observado y se completa la recomendación/acción. Puede usar las fotos ya capturadas o añadir otras, sin duplicar archivos. CP y NC hacen visible la observación, pero no crean hallazgos automáticamente. C y NA nunca cierran ni ocultan un hallazgo por sí solos.
+Una foto confirmada en el criterio hace obligatoria la observación. Guardar la evaluación con observación y una o más fotos crea el hallazgo en la misma operación y reutiliza las fotografías. Los cambios del mismo criterio durante esa visita actualizan el hallazgo asociado.
 
-El backend vincula el hallazgo con la identidad del criterio, la evaluación de apertura y su nombre congelado; comprueba Servicio, Área y pertenencia de cada evidencia. Renombrar o desactivar el catálogo no cambia el histórico. No se clasifican los hallazgos anteriores por similitud textual: permanecen en **Otros hallazgos del Área**, junto a los generales y a los que corresponden a criterios que ya no aplican. No desaparecen por un cambio de catálogo.
+El backend vincula el hallazgo con la identidad del criterio, la evaluación de apertura y su nombre congelado. Comprueba Servicio, Área y pertenencia de cada evidencia. Los hallazgos históricos sin un criterio vigente se pueden revisar desde el Área.
 
-La apertura conserva descripción, recomendación y el responsable histórico obtenido por el backend desde el contacto principal de la Sede. Las fotos de apertura son opcionales. Un hallazgo nuevo permanece abierto durante su Servicio de origen. En una visita posterior se registra **Sigue igual**, **En proceso** o **Cerrado**, con la observación y las fotos de esa visita; Cierre exige al menos una fotografía. Sigue igual conserva el estado anterior. La revisión puede corregirse durante el mismo Servicio en proceso y no reescribe revisiones finalizadas.
+En una visita posterior, **Ver hallazgo anterior** abre las fotos y la descripción del hallazgo. El técnico elige **Sigue igual**, **En proceso** o **Resuelto**. La resolución requiere confirmación y retira el enlace del recorrido. Se registra en el historial junto con el Servicio y el técnico que la confirmó.
 
 Las evidencias compartidas conservan un único objeto privado. Quitar su asociación con un criterio no autoriza borrar el archivo si respalda un hallazgo o seguimiento. La conservación se determina por el plazo más largo de todas sus referencias vigentes. Se conservan los límites actuales de cinco fotos por criterio y diez por apertura/revisión de hallazgo.
 
@@ -213,10 +213,12 @@ La firma del Técnico y la firma del responsable del cliente pertenecen al Servi
 
 Al pulsar Firmar, el lienzo ocupa la pantalla completa para facilitar el trazo en celular. Incluye acciones visibles para borrar, cancelar y aceptar; aceptar conserva la firma durablemente antes de salir.
 
+Antes de firmar, el Técnico puede agregar varias **Observaciones y recomendaciones** generales mediante el botón «+». El borrador queda guardado en el celular y se sincroniza con las firmas al finalizar. Las notas vacías se omiten y las guardadas se pueden consultar al volver al cierre finalizado.
+
 Un Servicio Principal está completo cuando:
 
 - cada Área quedó evaluada con todos sus criterios y Puestos de monitoreo, o se resolvió como Área sin acceso con descripción y fotografía;
-- cada Puesto de monitoreo congelado tiene una revisión válida;
+- cada Puesto de monitoreo presente al iniciar tiene una revisión válida;
 - cualquier fotografía obligatoria fue capturada;
 - las dos firmas fueron aceptadas;
 - las mutaciones y archivos obligatorios quedaron sincronizados antes de que el servidor confirme la finalización.
@@ -255,7 +257,7 @@ API y frontend también dejan de exponer selección, conteo o validación de for
 
 ## Entrega incremental
 
-La fundación de ejecución implementa el inicio online autoritativo, snapshots de Áreas/Criterios/Puestos de monitoreo/Productos, bloqueo persistente por dispositivo físico, liberación administrativa e idempotencia. La segunda entrega incorpora la superficie móvil y la preparación durable por usuario/Servicio. La tercera implementa el recorrido editable, navegación a la siguiente Área y la base durable de mutaciones offline por usuario/Servicio. La cuarta incorpora evaluaciones `C/CP/NC/NA` y observaciones por criterio sobre esa misma cola, con autosave local, sincronización idempotente y resolución explícita de versiones en conflicto. La quinta incorpora la excepción de Área sin acceso con descripción y fotografía obligatorias, archivo local durable antes de sincronizar y carga autorizada al bucket privado de medios del Servicio. La sexta incorpora revisiones de Puestos de monitoreo con tipo, clasificación y Plagas congelados, capturas por Plaga, actualización del estado permanente, fotografía condicional, persistencia offline y resolución explícita de conflictos. La séptima congela los tipos de Trampa disponibles al iniciar y permite crear desde el Área un punto permanente activo, incluso offline, incorporándolo al Servicio actual para su revisión y conservando corrección explícita ante conflictos de número. La octava incorpora apertura de Hallazgos con múltiples evidencias, responsable, seguimiento de pendientes de Servicios anteriores y cierre posterior con evidencia obligatoria, usando la misma persistencia offline e idempotencia. La novena completa el módulo con ambas firmas a pantalla completa, conservación local durable, sincronización privada y finalización autoritativa contra la matriz de completitud; ninguna etapa reintroduce formularios legacy.
+La fundación de ejecución implementa el inicio online autoritativo, snapshots de Áreas/Criterios/Puestos de monitoreo/Productos, bloqueo persistente por dispositivo físico, liberación administrativa e idempotencia. La segunda entrega incorpora la superficie móvil y la preparación durable por usuario/Servicio. La tercera implementa el recorrido editable, navegación a la siguiente Área y la base durable de mutaciones offline por usuario/Servicio. La cuarta incorpora evaluaciones `C/CP/NC/NA` y observaciones por criterio sobre esa misma cola, con autosave local, sincronización idempotente y resolución explícita de versiones en conflicto. La quinta incorpora la excepción de Área sin acceso con descripción y fotografía obligatorias, archivo local durable antes de sincronizar y carga autorizada al bucket privado de medios del Servicio. La sexta incorpora revisiones de Puestos de monitoreo con tipo, clasificación y Plagas congelados, capturas por Plaga, actualización del estado permanente, fotografía condicional, persistencia offline y resolución explícita de conflictos. La séptima congela los tipos de Trampa disponibles al iniciar y permite crear desde el Área un punto permanente activo, incluso offline, registrando su instalación en el Servicio actual y asignándole su consecutivo al sincronizar. La octava incorpora apertura de Hallazgos con múltiples evidencias, responsable, seguimiento de pendientes de Servicios anteriores y cierre posterior con evidencia obligatoria, usando la misma persistencia offline e idempotencia. La novena completa el módulo con ambas firmas a pantalla completa, conservación local durable, sincronización privada y finalización autoritativa contra la matriz de completitud; ninguna etapa reintroduce formularios legacy.
 
 Cada criterio admite hasta cinco fotografías privadas, conservadas localmente hasta sincronizar. Una actualización confirma primero PostgreSQL y solo después elimina de R2 los objetos retirados. Criterios, Áreas sin acceso, Puestos de monitoreo y Hallazgos ofrecen acciones separadas para cámara trasera y galería.
 
@@ -272,15 +274,15 @@ No se incluyen en esta entrega los cambios estructurales del Puesto de monitoreo
 ## Navegación compacta del Técnico, criterios y firmas
 
 - Criterios: «Marcar pendientes como C» evalúa exclusivamente criterios sin calificación y conserva CP/NC/NA. El guardado reutiliza la cola idempotente offline existente; cada criterio puede corregirse individualmente.
-- CP y NC muestran una sugerencia de observación/foto, nunca una obligatoriedad añadida.
-- Las revisiones de hallazgos conservan fotos y observación por visita; el resultado se puede corregir en la misma visita, incluso después de marcarlo cerrado, sin modificar visitas anteriores. El cierre requiere al menos una evidencia fotográfica.
+- CP y NC sugieren documentar lo observado. La observación es obligatoria cuando el criterio tiene fotos.
+- Las revisiones de hallazgos conservan su historial por visita. El Técnico confirma la resolución y el enlace se retira del recorrido.
 - Las fotos históricas se consultan mediante enlaces privados autorizados desde el técnico o administrador. Si R2 ya no conserva el archivo, el visor muestra «Sin fotos disponibles» sin borrar su referencia.
 - El visor de fotos nuevas incluye anotación táctil y recorte antes de guardarlas; los originales históricos permanecen inmutables.
 - La revisión y cierre usa mensajes compactos; una finalización confirmada abre opcionalmente el diálogo de enviar el informe. Un cierre offline no dispara envío prematuro.
 - Marcar criterios pendientes como C desplaza al pie de navegación para continuar.
 - Observaciones sin evaluación se guardan como borradores locales asociados al Técnico, Servicio y Área. No bloquean pestañas ni selector.
 - Al pulsar Siguiente en Criterios o Puestos, se identifica el primer pendiente, se abre el puesto/hallazgo si aplica, se desplaza hasta el control y aparece validación contextual. Las pestañas continúan libres.
-- En Hallazgos, Siguiente Área/Cierre valida Criterios, Puestos y seguimientos previos, no la existencia obligatoria de hallazgos nuevos.
+- Siguiente Área/Cierre valida Criterios, Puestos y seguimientos previos. La apertura de hallazgos depende de las fotos registradas en los criterios.
 - Cierre: nombre de firma del cliente precargado del contacto principal de la Sede, siempre editable sin modificar el contacto de origen. La validación final del servidor incluye seguimientos previos.
 - Disposición móvil compacta, zonas táctiles de 44 px y temas claro/oscuro mediante tokens de diseño existentes.
 

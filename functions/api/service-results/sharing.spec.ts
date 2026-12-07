@@ -32,6 +32,7 @@ import { technicianReportSharingRoutes } from './sharing'
 const id='10000000-0000-4000-8000-000000000001'
 const certificate={id,type:'ESTABLECIMIENTO' as const,vehicleId:null,label:'Establecimiento',
   storagePath:'certificates/test.pdf',issuedOn:'2026-10-23',expiresOn:'2027-10-23'}
+let documents: Awaited<ReturnType<typeof mocks.generate>>
 const app=new Hono<{Variables:{identity:Identity}}>()
 app.use('*',async(c,next)=>{c.set('identity',{authUserId:'test',session:{}});await next()})
 app.route('/services',technicianReportSharingRoutes)
@@ -40,12 +41,13 @@ const request=()=>app.request(`/services/${id}/report-sharing/send`,{method:'POS
 
 beforeEach(()=>{
   vi.clearAllMocks()
+  documents = [certificate]
   mocks.assigned.mockResolvedValue({estado:'FINALIZADO',tipo_servicio:'PRINCIPAL'} as Awaited<ReturnType<typeof mocks.assigned>>)
   mocks.query.mockImplementation(async sql=>({rows:sql.includes('businessEmails')
     ? [{businessEmails:[],siteEmails:[],contactEmail:null}]
-    : sql.includes('from public.certificados') ? [{...certificate,path:certificate.storagePath}]
+    : sql.includes('from public.certificados') ? documents.map(document=>({...document,path:document.storagePath}))
       : sql.includes('insert into private.service_report_links') ? [{id}] : [],rowCount:1}))
-  mocks.generate.mockReset().mockResolvedValue([certificate])
+  mocks.generate.mockReset().mockImplementation(async()=>documents)
   mocks.claim.mockResolvedValue({id,token:'test',completed:false})
   mocks.fail.mockResolvedValue(undefined)
   mocks.read.mockResolvedValue(Buffer.from('%PDF-test'))
@@ -61,6 +63,22 @@ describe('report and mandatory certificates',()=>{
     expect(mocks.send).toHaveBeenCalledWith(expect.objectContaining({attachments:[expect.objectContaining({bytes:Buffer.from('%PDF-test')})]}))
     const linked=mocks.query.mock.calls.find(([sql])=>sql.includes('certificate_ids_json=$3'))
     expect(JSON.parse(String(linked?.[1]?.[2]))).toEqual([certificate.id])
+  })
+  it('sends the report link, QR, and all vehicle certificates with the establishment certificate',async()=>{
+    documents = [certificate, ...['QA101','QA102'].map((label,index)=>({
+      ...certificate,id:id.slice(0,-1)+String(index+2),vehicleId:id.slice(0,-1)+String(index+5),
+      label,type:'VEHICULO' as const,storagePath:'certificates/'+label+'.pdf',
+    }))]
+
+    const response=await request()
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({sent:true,attachmentCount:3})
+    const [message]=mocks.send.mock.calls[0]!
+    expect(message.to).toEqual(['recipient@example.test'])
+    expect(message.html).toMatch(/href="http:\/\/localhost:5173\/informe\/consulta\/[\w-]{43}"/)
+    expect(message.inlineImages?.map(image=>image.name)).toEqual(['codigo-qr-SR-TEST.png'])
+    expect(message.attachments?.map(attachment=>attachment.name)).toEqual(documents.map(document=>'SR-TEST-'+document.label+'.pdf'))
+    expect(mocks.read.mock.calls.map(([path])=>path)).toEqual(documents.map(document=>document.storagePath))
   })
   it('does not send an incomplete report when any required certificate fails',async()=>{
     mocks.generate.mockRejectedValue(new ApiError(502,'Falló un certificado vehicular'))

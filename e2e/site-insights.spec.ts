@@ -7,7 +7,7 @@ const date = '2026-10-08T13:00:00Z'
 const service = { id: ids.service, number: 'SR-00000014', state: 'FINALIZADO' as const, date, technician: 'Técnico de prueba' }
 const point: MonitoringPoint = { id: ids.point, number: 'P-01', areaId: ids.area, areaName: 'Cocina', areaActive: true, location: 'Bajo el mesón', trapCode: 'TRAMPA', trapName: 'Trampa adhesiva', classification: 'RASTREROS', condition: 'ACTIVO', enabled: true, createdAt: date, lastReview: service, inProgress: true }
 const review: MonitoringReview = { id: ids.review, service, number: 'P-01', areaName: 'Cocina', location: 'Bajo el mesón original', trapName: 'Trampa adhesiva', previousCondition: 'ACTIVO', condition: 'ACTIVO', captures: [{ plagaCodigo: 'CUCARACHA', plagaNombreSnapshot: 'Cucaracha', cantidad: 3 }], consumption: null, chemical: null, antidote: null, notes: 'Sin novedades adicionales.', photos: [{ kind: 'REVIEW', recordId: ids.review, index: 0, label: 'Puesto P-01 · SR-00000014', date }], serviceProducts: [] }
-const finding: SiteFinding = { id: ids.finding, areaId: ids.area, areaName: 'Cocina', state: 'ABIERTO', description: 'Grieta bajo el mesón', recommendation: 'Sellar la grieta para evitar ingreso de plagas.', responsibleName: 'Encargado de mantenimiento', responsibleEmail: null, openedAt: date, closedAt: null, closingNotes: null, openingService: service, closingService: null, photos: [{ kind: 'OPENING', recordId: ids.finding, index: 0, label: 'Apertura · SR-00000014', date }] }
+const finding: SiteFinding = { id: ids.finding, areaId: ids.area, areaName: 'Cocina', state: 'ABIERTO', criterionName: 'Protección de accesos', description: 'Grieta bajo el mesón', recommendation: 'Sellar la grieta para evitar ingreso de plagas.', responsibleName: 'Encargado de mantenimiento', responsibleEmail: null, openedAt: date, closedAt: null, closingNotes: null, openingService: service, closingService: null, photos: [{ kind: 'OPENING', recordId: ids.finding, index: 0, label: 'Apertura · SR-00000014', date }] }
 const responsible: ServiceTechnician = {
   id: uid(21), nombreCompleto: 'Técnico de prueba', correoGoogle: 'tecnico@example.invalid',
   activo: true, tieneCertificado: false, certificadoFechaVencimiento: null,
@@ -48,14 +48,19 @@ async function setup(page: Page) {
     if (path === '/api/session') { await send({ id: uid(20), nombreCompleto: 'Administrador de prueba', correoGoogle: 'admin@example.test', esAdmin: true, esTecnico: false, rolActivo: 'ADMINISTRADOR', requiereSeleccionRol: false }); return }
     if (path.endsWith('/pending-count')) { await send({ count: 0 }); return }
     if (path === `/api/clients/${ids.client}`) { await send({ id: ids.client, nombre: 'Cliente de prueba', tipoCliente: 'NEGOCIO', nit: 'CI-1', correos: [], activo: true, version: 1, vigenciaCertificadoMeses: 12, sedesCount: 1 }); return }
-    if (path === `/api/sites/${ids.site}`) { await send({ id: ids.site, clientId: ids.client, nombre: 'Sede de prueba', direccion: 'Dirección sintética', tipoSede: 'NEGOCIO', activo: true, version: 1, correos: [], contactoPrincipalNombre: 'Contacto de prueba', contactoPrincipalCorreo: null, contactoPrincipalCelular: '+573000000001', valorServicio: 100000, periodicidadMeses: 1, duracionServicioMinutos: 60, areasCount: 1 }); return }
+    if (path === `/api/sites/${ids.site}`) { await send({ id: ids.site, clientId: ids.client, nombre: 'Sede de prueba', direccion: 'Dirección sintética', tipoSede: 'NEGOCIO', activo: true, version: 1, correos: [], heredaCorreosCliente: true, manejaRefuerzo: false, manejaVehiculos: false, generaCertificadoVehiculo: false, planoStoragePath: null, vigenciaCertificadoVehiculoMeses: null, contactoPrincipalNombre: 'Contacto de prueba', contactoPrincipalCorreo: null, contactoPrincipalCelular: '+573000000001', valorServicio: 100000, periodicidadMeses: 1, duracionServicioMinutos: 60, areasCount: 1 }); return }
     if (path === `/api/clients/${ids.client}/sites`) { await send([]); return }
     if (path === '/api/admin/services/workspace') { await send({ sedes: [], tecnicos: [responsible], productos: [] }); return }
     const base = `/api/admin/sites/${ids.site}`
     const collection = (items: unknown[]) => ({ items, total: items.length, page: 1, pageSize: 20, areas: [{ value: ids.area, label: 'Cocina' }], traps: [{ value: 'TRAMPA', label: 'Trampa adhesiva' }] })
     if (path === `${base}/monitoring-points`) { await send(collection(url.searchParams.get('search')?.includes('inexistente') ? [] : [point])); return }
     if (path === `${base}/monitoring-points/${ids.point}/reviews`) { await send(collection([review, { ...review, id: ids.review2, service: { ...service, state: 'EN_PROCESO' }, photos: [{ ...review.photos[0], recordId: ids.review2, label: 'Revisión anterior' }] }])); return }
-    if (path === `${base}/findings`) { await send(collection([finding])); return }
+    if (path === `${base}/findings`) {
+      const search = url.searchParams.get('search')?.toLowerCase() ?? ''
+      const searchable = [finding.description, finding.criterionName, finding.responsibleName, finding.recommendation].join(' ').toLowerCase()
+      await send(collection(searchable.includes(search) ? [finding] : []))
+      return
+    }
     if (path.includes('/photos/')) {
       await send(path.includes(ids.review2) ? { status: 'EXPIRED', url: null, expiresAt: null } : { status: 'AVAILABLE', url: 'https://photos.example.test/photo.svg', expiresAt: '2099-01-01T00:00:00Z' }); return
     }
@@ -112,6 +117,19 @@ test('findings are readonly and reusing tabs does not reload their collections',
   await expect(page.getByRole('heading', { name: 'Puestos de monitoreo', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Hallazgos', exact: true }).click()
   expect(calls.filter(path => path.endsWith('/findings'))).toHaveLength(1)
+})
+
+test('permite buscar un hallazgo por el nombre del criterio', async ({ page }) => {
+  await setup(page)
+  await page.getByRole('button', { name: 'Hallazgos', exact: true }).click()
+  const panel = page.getByRole('region', { name: 'Hallazgos' })
+  const search = panel.getByRole('searchbox', { name: 'Buscar' })
+  await expect(panel.getByRole('button', { name: finding.description })).toBeVisible()
+  await search.fill('criterio inexistente')
+  await expect(panel.getByRole('button', { name: finding.description })).toHaveCount(0)
+  await search.fill('protección de accesos')
+  await panel.getByRole('button', { name: finding.description, exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Detalle del hallazgo' })).toContainText(finding.criterionName!)
 })
 
 for (const width of [390,1280]) for (const theme of ['light','dark']) {

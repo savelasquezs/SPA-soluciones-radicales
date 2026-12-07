@@ -2,9 +2,9 @@ import type { PoolClient } from 'pg'
 import { ApiError } from '../auth'
 
 export interface ServiceCriterion { id?:string; criterioId?:string; nombre: string; evaluacion: 'C'|'CP'|'NC'|'NA'|null; observacion: string|null; fotos: string[] }
-export interface ServicePoint { numero: string; ubicacion: string; tipo: string; estado: string|null; capturas: Array<{plagaNombreSnapshot:string; cantidad:number}>; observaciones:string|null; foto:string|null }
+export interface ServicePoint { numero: string; ubicacion: string; tipo: string; estado: string|null; instalado: boolean; capturas: Array<{plagaNombreSnapshot:string; cantidad:number}>; observaciones:string|null; foto:string|null }
 export interface ServiceFindingFollowup { solicitud:string;fecha:string;resultado:'SIN_CAMBIOS'|'EN_PROCESO'|'CERRADO';observacion:string|null;fotos:string[] }
-export interface ServiceFinding { criterioId?:string|null; criterioNombre?:string|null; descripcion:string; recomendacion:string; estado:'ABIERTO'|'EN_PROCESO'|'CERRADO'; responsable:string; fotos:string[]; fechaApertura:string; solicitudApertura:string; anterior:boolean; visitasDesdeApertura:number; seguimientos:ServiceFindingFollowup[] }
+export interface ServiceFinding { criterioId?:string|null; criterioNombre?:string|null; evaluacionAperturaId?:string|null; descripcion:string; recomendacion:string; estado:'ABIERTO'|'EN_PROCESO'|'CERRADO'; responsable:string; fotos:string[]; fechaApertura:string; solicitudApertura:string; anterior:boolean; visitasDesdeApertura:number; seguimientos:ServiceFindingFollowup[] }
 export interface ServiceArea { id:string; nombre:string; sinAcceso:boolean; motivo:string|null; fotos:string[]; criterios:ServiceCriterion[]; puntos:ServicePoint[]; hallazgos:ServiceFinding[] }
 export interface HistoricalCapturePlace {
   clasificacion:'VOLADORES'|'RASTREROS';plagaCodigo:string;plagaNombreSnapshot:string;
@@ -17,6 +17,7 @@ export interface ServiceResultsData {
   inicioProgramado:string; inicioReal:string; finReal:string
   productos:Array<{nombre:string;principio:string;registro:string;lote:string;dosis:string;metodos:string;fichaTecnicaDisponible:boolean}>
   areas:ServiceArea[]
+  closureNotes: string[]
   vehiclesEnabled?:boolean
   attendedVehicles?:string[]|null
   historico:Array<{solicitud:string;fecha:string;cumplimiento:number|null;capturas:number;
@@ -28,9 +29,11 @@ const arr=(v:unknown):string[]=>Array.isArray(v)?v.filter((x):x is string=>typeo
 export async function loadServiceResultsData(client:PoolClient,serviceId:string):Promise<ServiceResultsData>{
   const sv=(await client.query<{
     id:string;solicitud:string;estado:string;tipo:string;sedeTipo:string;sedeId:string;cliente:string;nit:string;sede:string;direccion:string;tecnico:string
+    closureNotes:string[]
     firmanteCliente:string|null;firmaTecnico:string|null;firmaCliente:string|null;firmaTecnicoVencida:boolean;firmaClienteVencida:boolean;inicioProgramado:Date;inicioReal:Date|null;finReal:Date|null;vehicleEnabled:boolean;attendedVehicleIds:string[]|null
   }>(`select s.id,s.solicitud,s.estado,s.tipo_servicio as tipo,se.tipo_sede as "sedeTipo",se.id as "sedeId",
         n.nombre as cliente,n.nit,se.nombre as sede,se.direccion,u.nombre_completo as tecnico,
+        s.observaciones_cierre as "closureNotes",
         s.firma_cliente_nombre as "firmanteCliente",s.firma_tecnico_storage_path as "firmaTecnico",
         s.firma_cliente_storage_path as "firmaCliente",
         exists(select 1 from private.storage_retention_deleted d where d.bucket='sr-service-media'
@@ -66,24 +69,30 @@ export async function loadServiceResultsData(client:PoolClient,serviceId:string)
     from public.evaluaciones_mip_area where servicio_id=$1
     order by servicio_area_id,lower(criterio_nombre_snapshot),id`,[serviceId])).rows
   for(const c of criteria)byId.get(c.areaId)?.criterios.push({id:c.id,criterioId:c.criterioId,nombre:c.nombre,evaluacion:c.evaluacion,observacion:c.observacion,fotos:arr(c.fotos)})
-  const points=(await client.query<{areaId:string;numero:string;ubicacion:string;tipo:string;estado:string|null;capturas:ServicePoint['capturas']|null;observaciones:string|null;foto:string|null}>(`
+  const points=(await client.query<{areaId:string;numero:string;ubicacion:string;tipo:string;estado:string|null;instalado:boolean;capturas:ServicePoint['capturas']|null;observaciones:string|null;foto:string|null}>(`
     select sd.servicio_area_id as "areaId",sd.numero_snapshot as numero,sd.ubicacion_snapshot as ubicacion,
       sd.tipo_dispositivo_nombre_snapshot as tipo,r.estado_observado as estado,
+      (sd.creado_durante_servicio and r.id is null) as instalado,
       coalesce(r.capturas_json,'[]'::jsonb) as capturas,r.observaciones,r.foto_storage_path as foto
     from public.servicio_dispositivos sd left join public.revisiones_dispositivos r on r.servicio_dispositivo_id=sd.id
-    where sd.servicio_id=$1 order by sd.servicio_area_id,lower(sd.numero_snapshot),sd.id`,[serviceId])).rows
-  for(const p of points)byId.get(p.areaId)?.puntos.push({numero:p.numero,ubicacion:p.ubicacion,tipo:p.tipo,estado:p.estado,
+    where sd.servicio_id=$1 order by sd.servicio_area_id,
+      substring(upper(btrim(sd.numero_snapshot)) from '^(?:D-)?([0-9]+)$')::numeric nulls last,
+      lower(sd.numero_snapshot),sd.id`,[serviceId])).rows
+  for(const p of points)byId.get(p.areaId)?.puntos.push({numero:p.numero,ubicacion:p.ubicacion,tipo:p.tipo,estado:p.estado,instalado:p.instalado,
     capturas:(Array.isArray(p.capturas)?p.capturas:[]).map(c=>({plagaNombreSnapshot:String(c.plagaNombreSnapshot||'Plaga'),cantidad:Number(c.cantidad)||0})),
     observaciones:p.observaciones,foto:p.foto})
   // A report describes the findings that were active (or closed) during THIS visit,
   // regardless of their current status. Follow-ups and evidence are limited to its cutoff.
   const findings=(await client.query<{
     areaId:string;criterioId:string|null;criterioNombre:string|null;descripcion:string;recomendacion:string;estado:ServiceFinding['estado'];responsable:string
+    evaluacionAperturaId:string|null
     fotos:unknown;fechaApertura:Date;solicitudApertura:string;anterior:boolean
     visitasDesdeApertura:number;seguimientos:unknown;fechaCierre:Date|null
     observacionCierre:string|null;fotosCierre:unknown;servicioCierreId:string|null
   }>(`
-    select h.criterio_id as "criterioId",h.criterio_nombre_snapshot as "criterioNombre",sa.id as "areaId",h.descripcion,h.recomendacion_accion as recomendacion,
+    select h.criterio_id as "criterioId",h.criterio_nombre_snapshot as "criterioNombre",sa.id as "areaId",
+      case when h.servicio_apertura_id=$1 then h.evaluacion_apertura_id end as "evaluacionAperturaId",
+      h.descripcion,h.recomendacion_accion as recomendacion,
       case when h.servicio_cierre_id=$1 then 'CERRADO'
         else coalesce(last_review.estado,'ABIERTO') end as estado,
       h.responsable_nombre as responsable,
@@ -140,7 +149,8 @@ export async function loadServiceResultsData(client:PoolClient,serviceId:string)
         resultado:'CERRADO',observacion:h.observacionCierre,fotos:arr(h.fotosCierre)})
     }
     byId.get(h.areaId)?.hallazgos.push({
-      criterioId:h.criterioId,criterioNombre:h.criterioNombre,descripcion:h.descripcion,recomendacion:h.recomendacion,estado:h.estado,responsable:h.responsable,
+      criterioId:h.criterioId,criterioNombre:h.criterioNombre,evaluacionAperturaId:h.evaluacionAperturaId,
+      descripcion:h.descripcion,recomendacion:h.recomendacion,estado:h.estado,responsable:h.responsable,
       fotos:arr(h.fotos),fechaApertura:h.fechaApertura.toISOString(),solicitudApertura:h.solicitudApertura,
       anterior:h.anterior,visitasDesdeApertura:h.visitasDesdeApertura,seguimientos:followups,
     })
@@ -218,7 +228,7 @@ export async function loadServiceResultsData(client:PoolClient,serviceId:string)
     firmanteCliente:sv.firmanteCliente||'',firmaTecnico:sv.firmaTecnico,firmaCliente:sv.firmaCliente,
      firmaTecnicoVencida:sv.firmaTecnicoVencida,firmaClienteVencida:sv.firmaClienteVencida,
     inicioProgramado:sv.inicioProgramado.toISOString(),inicioReal:sv.inicioReal.toISOString(),finReal:sv.finReal.toISOString(),
-    productos,areas,
+    productos,areas,closureNotes:arr(sv.closureNotes),
     ...(sv.vehicleEnabled || sv.attendedVehicleIds != null
       ? { vehiclesEnabled: true, attendedVehicles } : {}),
     historico:historico.map(h=>({solicitud:h.solicitud,fecha:new Date(h.fecha).toISOString(),

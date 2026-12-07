@@ -23,7 +23,7 @@ const describedBy = computed(() => [hintId.value, errorId.value].filter(Boolean)
 <template>
   <div class="base-field" :class="{ 'base-field--disabled': disabled }">
     <label class="base-field__label" :for="name">
-      {{ label }}
+      <slot name="label">{{ label }}</slot>
       <span v-if="required" class="base-field__required" aria-hidden="true">*</span>
     </label>
     <slot :described-by="describedBy" />

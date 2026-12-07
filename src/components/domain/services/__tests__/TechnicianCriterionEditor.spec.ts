@@ -27,12 +27,19 @@ describe('TechnicianCriterionEditor', () => {
     expect(wrapper.text()).not.toContain('Se recomienda agregar una observación o foto (opcional).')
   })
 
-  it('saves the selected fixed evaluation with the current observation', async () => {
+  it('saves the selected evaluation and observation together and collapses after acknowledgement', async () => {
     const wrapper = mount(TechnicianCriterionEditor, { props: { criterion, mutation: null, editable: true, syncing: false } })
-    await wrapper.findAll('.criterion-tools button')[0]!.trigger('click')
+    await wrapper.get('.criterion-details-toggle').trigger('click')
     await wrapper.get('textarea').setValue('Limpieza parcial')
     await wrapper.get('button[aria-label="Cumple parcialmente"]').trigger('click')
+    expect(wrapper.emitted('save')).toBeUndefined()
+    await wrapper.get('.criterion-details-save').trigger('click')
     expect(wrapper.emitted('save')?.[0]).toEqual(['CP', 'Limpieza parcial', [], [], expect.any(Function)])
+    expect(wrapper.get('.criterion-details-toggle').attributes('aria-expanded')).toBe('true')
+    await (wrapper.emitted('save')![0]![4] as (saved: boolean) => Promise<void>)(true)
+    expect(wrapper.get('.criterion-details-toggle').attributes('aria-expanded')).toBe('false')
+    await wrapper.get('.criterion-details-toggle').trigger('click')
+    expect(wrapper.get('textarea').element.value).toBe('Limpieza parcial')
   })
 
   it('blocks editing during a conflict and exposes explicit resolution actions', async () => {
@@ -67,22 +74,43 @@ describe('TechnicianCriterionEditor', () => {
   })
   it('keeps a photograph and offers retry if durable saving fails', async () => {
     const wrapper = mount(TechnicianCriterionEditor, {props:{criterion:{...criterion,evaluacion:'NC'},mutation:null,editable:true,syncing:false}})
-    await wrapper.findAll('.criterion-tools button')[1]!.trigger('click')
+    await wrapper.get('.criterion-details-toggle').trigger('click')
     const files=[new File(['photo'],'pending.jpg',{type:'image/jpeg'})]
     wrapper.getComponent(TechnicianEvidencePicker).vm.$emit('update:modelValue',files)
     await wrapper.vm.$nextTick()
+    expect(wrapper.emitted('save')).toBeUndefined()
+    expect(wrapper.text()).toContain('Escribe una observación para guardar las fotos.')
+    await wrapper.get('textarea').setValue('Abertura visible')
+    await wrapper.get('textarea').trigger('blur')
+    expect(wrapper.emitted('save')).toBeUndefined()
+    await wrapper.get('.criterion-details-save').trigger('click')
     expect(wrapper.getComponent(TechnicianEvidencePicker).props('disabled')).toBe(true)
     ;(wrapper.emitted('save')![0]![4] as (saved:boolean)=>void)(false)
     await wrapper.vm.$nextTick()
     expect(wrapper.getComponent(TechnicianEvidencePicker).props('modelValue')).toEqual(files)
-    expect(wrapper.text()).toContain('Guardar fotos pendientes')
+    expect(wrapper.get('.criterion-details-save').text()).toBe('Guardar')
+    expect(wrapper.get('.criterion-details-toggle').attributes('aria-expanded')).toBe('true')
   })
   it('clears a graded photo draft acknowledged by the parent without counting it twice', async () => {
     const files=[new File(['photo'],'pending.jpg',{type:'image/jpeg'})]
     const wrapper=mount(TechnicianCriterionEditor,{props:{criterion:{...criterion,evaluacion:'NC'},draftFiles:files,mutation:null,editable:true,syncing:false}})
-    await wrapper.findAll('.criterion-tools button')[1]!.trigger('click')
     await wrapper.setProps({criterion:{...criterion,evaluacion:'NC',evidenciasLocalIds:[crypto.randomUUID()]},draftFiles:[]})
     expect(wrapper.getComponent(TechnicianEvidencePicker).props('modelValue')).toEqual([])
-    expect(wrapper.text()).toContain('Fotos · 1/5')
+    expect(wrapper.get('.criterion-photo-count').text()).toBe('1/5')
+  })
+
+  it('includes the removal of an existing photo in the same explicit save', async () => {
+    const first = 'services/photo-1.jpg'
+    const second = 'services/photo-2.jpg'
+    const wrapper = mount(TechnicianCriterionEditor, { props: {
+      criterion: { ...criterion, evaluacion: 'C', observacion: 'Observación previa', evidenciasStoragePaths: [first, second] },
+      mutation: null, editable: true, syncing: false,
+    } })
+    await wrapper.get('.criterion-details-toggle').trigger('click')
+    await wrapper.findAll('button[aria-label="Quitar foto guardada"]')[0]!.trigger('click')
+    expect(wrapper.get('.criterion-photo-count').text()).toBe('1/5')
+    expect(wrapper.emitted('save')).toBeUndefined()
+    await wrapper.get('.criterion-details-save').trigger('click')
+    expect(wrapper.emitted('save')?.[0]?.slice(0, 4)).toEqual(['C', 'Observación previa', [], [second]])
   })
 })

@@ -8,18 +8,23 @@ const serviceId = '10000000-0000-4000-8000-000000000008'
 const areaId = '10000000-0000-4000-8000-000000000009'
 const now = '2026-10-09T14:00:00.000Z'
 const certificateId = '10000000-0000-4000-8000-000000000014'
+const evaluationId = '10000000-0000-4000-8000-000000000015'
+const criterioId = '10000000-0000-4000-8000-000000000016'
 const publicToken = 'a'.repeat(43)
 const photo = (value: string) => 'services/' + serviceId + '/' + value
-const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jLZsAAAAASUVORK5CYII=', 'base64')
+const sharedPhoto = photo('criteria/' + evaluationId + '/evidence/residuos.png')
+const closureNote = 'Coordinar el retiro de residuos con el responsable de la sede.'
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAFUlEQVR42mNUyO5kwAaYGHAAekgAAKNBASCmAbYNAAAAAElFTkSuQmCC', 'base64')
 const result: ServiceResultsData = {
   id:serviceId, solicitud:'SR-00000008', cliente:'Empresa de prueba', nit:'900000001',
   sede:'Sucursal Central', direccion:'Calle 1', tecnico:'Laura Técnica',
   firmanteCliente:'Camila Cliente', firmaTecnico:photo('signatures/technician/tech.png'),
   firmaCliente:photo('signatures/client/client.png'),
   inicioProgramado:now,inicioReal:now,finReal:'2026-10-09T15:00:00.000Z',
+  closureNotes:[closureNote],
   productos:[{nombre:'Producto A',principio:'Ingrediente A',registro:'Registro 1',lote:'L-1',dosis:'5 mL/L',metodos:'Aspersión',fichaTecnicaDisponible:true}],
   areas:[{id:areaId,nombre:'Cocina',sinAcceso:false,motivo:null,fotos:[],
-    criterios:[{nombre:'Control de residuos',evaluacion:'CP',observacion:'Mejorar disposición',fotos:[photo('criteria/e1/evidence.png')]}],
+    criterios:[{id:evaluationId,criterioId,nombre:'Control de residuos',evaluacion:'CP',observacion:'Mejorar disposición',fotos:[sharedPhoto]}],
     puntos:[
       {numero:'01',ubicacion:'Acceso',tipo:'Lámpara UV',estado:'BUENO',capturas:[{plagaNombreSnapshot:'Moscas',cantidad:2}],observaciones:'Correcto',foto:photo('devices/d1/review/image.png')},
       {numero:'02',ubicacion:'Bodega',tipo:'Trampa adhesiva',estado:'ACTIVO',capturas:[],observaciones:null,foto:null},
@@ -28,7 +33,15 @@ const result: ServiceResultsData = {
       fotos:[photo('findings/f1/opening/image.png')],fechaApertura:'2026-09-23T15:00:00.000Z',solicitudApertura:'SR-00000007',
       anterior:true,visitasDesdeApertura:2,
       seguimientos:[{solicitud:'SR-00000008',fecha:'2026-10-09T15:00:00.000Z',
-        resultado:'SIN_CAMBIOS',observacion:'Continúa pendiente de sellado',fotos:[]}]}],
+        resultado:'SIN_CAMBIOS',observacion:'Continúa pendiente de sellado',fotos:[]}]},
+    {criterioId,criterioNombre:'Control de residuos',evaluacionAperturaId:evaluationId,
+      descripcion:'Mejorar disposición',recomendacion:'Revisar en la próxima visita.',estado:'ABIERTO',responsable:'Cliente',
+      fotos:[sharedPhoto],fechaApertura:now,solicitudApertura:'SR-00000008',anterior:false,visitasDesdeApertura:1,seguimientos:[]},
+    {descripcion:'Rejilla pendiente de cambio',recomendacion:'Cambiar la rejilla.',estado:'EN_PROCESO',responsable:'Mantenimiento',
+      fotos:[],fechaApertura:'2026-09-22T15:00:00.000Z',solicitudApertura:'SR-00000006',
+      anterior:true,visitasDesdeApertura:3,seguimientos:[{solicitud:'SR-00000008',fecha:'2026-10-09T15:00:00.000Z',
+        resultado:'EN_PROCESO',observacion:'Repuesto solicitado.',fotos:[]}]},
+    ],
   }],
   historico:[
     {solicitud:'SR-00000006',fecha:'2026-09-09T15:00:00.000Z',cumplimiento:60,capturas:5,
@@ -75,9 +88,50 @@ function service(): AdminService {
     calendar:{estado:'SINCRONIZADO',ultimaSyncAt:null,error:null},executionLock:null,motivoCancelacion:null,canceladoAt:null,
   }
 }
-async function setup(page: Page, role: 'ADMINISTRADOR' | 'TECNICO', expiredSignatures = false) {
+function vehicleVisit(id: string, email: string) {
+  const plates = ['QA101', 'QA102']
+  const clientId = '10000000-0000-4000-8000-000000000025'
+  const siteId = '10000000-0000-4000-8000-000000000026'
+  const report = JSON.parse(JSON.stringify(result).replaceAll(serviceId, id).replaceAll(result.solicitud, 'QA-0103')) as ServiceResultsData
+  Object.assign(report, {
+    cliente: 'Logística Horizonte QA', sede: 'Patio de operaciones',
+    vehiclesEnabled: true, attendedVehicles: plates,
+    closureNotes: [...result.closureNotes!, 'Revisar los sellos de los vehículos antes del próximo despacho.'],
+  })
+  return {
+    report,
+    customerEmails: [email],
+    client: { id: clientId, nombre: report.cliente, tipoCliente: 'NEGOCIO', nit: report.nit, correos: [email],
+      activo: true, version: 1, vigenciaCertificadoMeses: 12, sedesCount: 1 },
+    site: { id: siteId, clientId, nombre: report.sede, direccion: report.direccion, tipoSede: 'NEGOCIO',
+      activo: true, version: 1, correos: [], heredaCorreosCliente: true, manejaRefuerzo: false,
+      manejaVehiculos: true, generaCertificadoVehiculo: true, planoStoragePath: null,
+      vigenciaCertificadoVehiculoMeses: 12, contactoPrincipalNombre: report.firmanteCliente,
+      contactoPrincipalCorreo: email, contactoPrincipalCelular: '', valorServicio: 150000,
+      periodicidadMeses: 1, duracionServicioMinutos: 60, areasCount: report.areas.length },
+    vehicles: [...plates, 'QA103'].map((placa, index) => ({
+      id: '10000000-0000-4000-8000-00000000004' + index, siteId, placa, activo: true, version: 1,
+    })),
+    certificates: [
+      { id: certificateId, type: 'ESTABLECIMIENTO', label: 'Establecimiento', expiresOn: '2027-12-07' },
+      ...plates.map((plate, index) => ({
+        id: '10000000-0000-4000-8000-00000000003' + index, type: 'VEHICULO', label: plate, expiresOn: '2027-12-07',
+      })),
+    ],
+  }
+}
+
+async function setup(page: Page, role: 'ADMINISTRADOR' | 'TECNICO', expiredSignatures = false,
+  visit?: ReturnType<typeof vehicleVisit> & { token: string; gmailConnected?: boolean }) {
   const requests: Record<string, unknown>[] = []
   let publicHasAuthorization = false
+  const report = visit?.report ?? result
+  const servicePath = '/api/admin/services/' + report.id
+  const record = { ...service(), id: report.id, solicitud: report.solicitud, clienteNombre: report.cliente,
+    sedeNombre: report.sede, closureNotes: report.closureNotes,
+    ...(visit ? { clientId: visit.client.id, sedeId: visit.site.id, tipoSede: 'NEGOCIO',
+      contacto: { nombre: visit.site.contactoPrincipalNombre, celular: null, correos: visit.customerEmails } } : {}),
+  }
   await page.addInitScript(() => {
     window.print = () => document.body.setAttribute('data-report-printed', 'true')
   })
@@ -97,23 +151,40 @@ async function setup(page: Page, role: 'ADMINISTRADOR' | 'TECNICO', expiredSigna
     }})
     if (url.pathname === '/api/admin/services/workspace') return route.fulfill({json:{sedes:[],tecnicos:[],productos:[]}})
     if (url.pathname === '/api/admin/services/pending-count') return route.fulfill({json:{count:0}})
-    if (url.pathname === '/api/admin/services') return route.fulfill({json:{items:[service()],total:1,page:1,pageSize:25,pendingCount:0}})
-    if (url.pathname === '/api/admin/services/' + serviceId + '/report-sharing' && route.request().method()==='GET') return route.fulfill({json:{registeredEmails:['sede@example.test','cliente@example.test'],certificates:[{id:certificateId,type:'ESTABLECIMIENTO',label:'Establecimiento',expiresOn:'2027-10-09'}],activeLinks:0,lastSharedAt:null,gmailConnected:true}})
-    if (url.pathname === '/api/admin/services/' + serviceId + '/report-sharing/send') { requests.push(route.request().postDataJSON()); return route.fulfill({json:{sent:true,linkExpiresAt:'2027-01-09T00:00:00Z',attachmentCount:1}}) }
-    if (url.pathname === '/api/admin/services/' + serviceId + '/report-sharing/revoke') return route.fulfill({json:{revoked:1}})
+    if (visit && route.request().method() === 'GET') {
+      if (url.pathname === '/api/clients/' + visit.client.id) return route.fulfill({json:visit.client})
+      if (url.pathname === '/api/clients/' + visit.client.id + '/sites') return route.fulfill({json:[visit.site]})
+      if (url.pathname === '/api/sites/' + visit.site.id) return route.fulfill({json:visit.site})
+      if (url.pathname === '/api/sites/' + visit.site.id + '/vehicles') return route.fulfill({json:visit.vehicles})
+    }
+    if (url.pathname === '/api/admin/services') return route.fulfill({json:{items:visit ? [service(), record] : [service()],total:visit ? 2 : 1,page:1,pageSize:25,pendingCount:0}})
+    if (url.pathname === servicePath) return route.fulfill({json:record})
+    if (url.pathname === servicePath + '/report-sharing' && route.request().method()==='GET') return route.fulfill({json:{registeredEmails:visit?.customerEmails ?? ['sede@example.test','cliente@example.test'],certificates:visit?.certificates ?? [{id:certificateId,type:'ESTABLECIMIENTO',label:'Establecimiento',expiresOn:'2027-10-09'}],activeLinks:0,lastSharedAt:null,gmailConnected:visit?.gmailConnected ?? true}})
+    if (url.pathname === servicePath + '/report-sharing/send') {
+      if (visit?.gmailConnected === false) return route.fulfill({status:503,json:{error:'La vista local no está conectada a Gmail.'}})
+      requests.push(route.request().postDataJSON())
+      return route.fulfill({json:{sent:true,linkExpiresAt:'2027-03-07T00:00:00Z',attachmentCount:visit?.certificates.length ?? 1}})
+    }
+    if (url.pathname === servicePath + '/report-sharing/revoke') return route.fulfill({json:{revoked:1}})
     if (url.pathname === '/api/public/reports/resolve') {
+      if (visit && route.request().postDataJSON().token !== visit.token) return route.fulfill({status:404,json:{error:'Informe no encontrado'}})
       publicHasAuthorization ||= !!route.request().headers()['authorization']
       return route.fulfill({json:{data:publicReportData({
-        ...result, firmaTecnicoVencida: expiredSignatures, firmaClienteVencida: expiredSignatures,
+        ...report, firmaTecnicoVencida: expiredSignatures, firmaClienteVencida: expiredSignatures,
       })}})
     }
     if (url.pathname === '/api/public/reports/product-sheet') {publicHasAuthorization ||= !!route.request().headers()['authorization'];return route.fulfill({json:{url:'https://r2.example.test/ficha.pdf'}})}
-    if (url.pathname === '/api/admin/services/' + serviceId + '/results/product-sheet') return route.fulfill({json:{url:'https://r2.example.test/ficha.pdf'}})
-    if (url.pathname === '/api/public/reports/media') {publicHasAuthorization ||= !!route.request().headers()['authorization'];return route.fulfill({json:{url:'https://r2.example.test/opaque.png'}})}
-    if (url.pathname === '/api/admin/services/' + serviceId + '/results') return route.fulfill({json:{data:{
-      ...result, firmaTecnicoVencida: expiredSignatures, firmaClienteVencida: expiredSignatures,
+    if (url.pathname === servicePath + '/results/product-sheet') return route.fulfill({json:{url:'https://r2.example.test/ficha.pdf'}})
+    if (url.pathname === '/api/public/reports/media') {
+      if (visit && route.request().postDataJSON().token !== visit.token) return route.fulfill({status:404,json:{error:'Informe no encontrado'}})
+      publicHasAuthorization ||= !!route.request().headers()['authorization']
+      const { mediaId } = route.request().postDataJSON()
+      return route.fulfill({ json: { url: 'https://r2.example.test/' + encodeURIComponent(mediaId) + '.png' } })
+    }
+    if (url.pathname === servicePath + '/results') return route.fulfill({json:{data:{
+      ...report, firmaTecnicoVencida: expiredSignatures, firmaClienteVencida: expiredSignatures,
     }}})
-    if (url.pathname === '/api/admin/services/' + serviceId + '/media/read-url') return route.fulfill({json:{url:'https://r2.example.test/' + encodeURIComponent(url.searchParams.get('path') || '') + '.png'}})
+    if (url.pathname === servicePath + '/media/read-url') return route.fulfill({json:{url:'https://r2.example.test/' + encodeURIComponent(url.searchParams.get('path') || '') + '.png'}})
     return route.fulfill({status:404,json:{error:'Ruta inesperada: ' + url.pathname}})
   })
   return { requests, publicHasAuthorization: () => publicHasAuthorization }
@@ -141,6 +212,68 @@ test('Historial ofrece informe solo administrativo y A4 con fotografías y ambas
   await expect(page.locator('body')).toHaveAttribute('data-report-printed','true')
   await expect(page.getByText('Vista administrativa · Sin compartir')).toBeVisible()
   await expect(page.getByText('QR')).toHaveCount(0)
+})
+
+test('el informe y los resultados administrativos conservan las notas y enlazan el hallazgo a su criterio', async ({page}) => {
+  await setup(page, 'ADMINISTRADOR')
+  await page.setViewportSize({width:390,height:844})
+  await page.goto('/servicios/' + serviceId)
+  await expect(page.getByRole('heading',{name:'Observaciones y recomendaciones del cierre'})).toBeVisible()
+  await expect(page.getByText(closureNote,{exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'Ver resultados'}).click()
+  const results = page.getByRole('dialog',{name:/Resultados/})
+  await results.getByRole('button',{name:'Ver hallazgo de Control de residuos'}).click()
+  await expect(results.getByRole('tab',{name:'Hallazgos'})).toHaveAttribute('aria-selected','true')
+  await expect(results.locator('.result-section:focus')).toContainText('Mejorar disposición')
+  await results.getByRole('tab',{name:'Detalles'}).click()
+  await expect(results.getByText(closureNote,{exact:true})).toBeVisible()
+
+  await page.goto('/servicios/' + serviceId + '/informe')
+  await expect(page.getByText('Mejorar disposición',{exact:true})).toHaveCount(1)
+  const findingLink = page.getByRole('link',{name:'Ver hallazgo del criterio'})
+  await expect(findingLink).toBeVisible()
+  const linked = page.locator(await findingLink.getAttribute('href') ?? '#missing')
+  await expect(linked).toContainText('Mejorar disposición')
+  await expect(linked.getByRole('img',{name:'Apertura · SR-00000008 · Foto 1'})).toBeVisible()
+  await expect(page.locator('.report-finding').filter({hasText:'Rejilla pendiente de cambio'}).locator('.report-finding__badge')).toHaveText('En proceso')
+  await expect(page.getByText('Sigue igual',{exact:true})).toBeVisible()
+  await expect(page.getByText(closureNote,{exact:true})).toBeVisible()
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+  const publicResponse = page.waitForResponse(response => response.url().endsWith('/api/public/reports/resolve'))
+  await page.goto('/informe/consulta/'+publicToken)
+  expect(await (await publicResponse).text()).not.toContain(evaluationId)
+  await expect(page.getByRole('link',{name:'Ver hallazgo del criterio'})).toBeVisible()
+  await expect(page.getByText('Mejorar disposición',{exact:true})).toHaveCount(1)
+  await page.emulateMedia({media:'print'})
+  await expect(page.getByText(closureNote,{exact:true})).toBeVisible()
+})
+
+test('el informe del cliente reúne vehículos, notas de cierre y fotos de hallazgos', async ({page}) => {
+  const email = 'vehiculos@example.test'
+  const visit = { ...vehicleVisit('10000000-0000-4000-8000-000000000029', email), token: 'b'.repeat(43) }
+  const { requests } = await setup(page, 'ADMINISTRADOR', false, visit)
+  await page.goto('/clientes/' + visit.client.id + '/sedes/' + visit.site.id + '?tab=vehicles')
+  await expect(page.getByRole('row',{name:/QA103/})).toBeVisible()
+  await page.goto('/servicios/' + visit.report.id + '/informe')
+  await page.getByRole('button',{name:'Enviar informe',exact:true}).click()
+  const dialog = page.getByRole('dialog',{name:'Enviar informe'})
+  await dialog.getByRole('checkbox',{name:email}).check()
+  await dialog.getByRole('button',{name:'Enviar informe',exact:true}).click()
+  await expect.poll(() => requests[0]).toMatchObject({recipients:[email],certificateIds:[]})
+
+  await page.goto('/informe/consulta/' + visit.token)
+  const vehicles = page.getByRole('region',{name:'Vehículos atendidos'})
+  await expect(vehicles).toContainText('QA101')
+  await expect(vehicles).toContainText('QA102')
+  await expect(vehicles).not.toContainText('QA103')
+  await expect(page.getByRole('region',{name:'Observaciones y recomendaciones'}).getByRole('listitem')).toHaveCount(2)
+  const photo = page.getByRole('img',{name:'Apertura · QA-0103 · Foto 1'})
+  await expect(photo).toBeVisible()
+  await photo.scrollIntoViewIfNeeded()
+  await expect.poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+  await page.emulateMedia({media:'print'})
+  await expect(photo).toBeVisible()
+  await expect(page.getByText(visit.report.closureNotes![1]!,{exact:true})).toBeVisible()
 })
 
 test('las tendencias interactivas muestran cifras y variación por mouse, teclado y toque sin alterar el A4', async ({page}) => {

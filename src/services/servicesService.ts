@@ -41,8 +41,10 @@ export const createTechnicianSiteArea = (
   json({ requestId, deviceId, lockToken, areaId, serviceAreaId, ...input, criteria }))
 export const saveTechnicianAreaOrder = (serviceId: string, requestId: string, deviceId: string, lockToken: string, areaIds: string[], versions: TechnicianAreaOrderVersion[]) =>
   apiRequest<TechnicianAreaOrderResult>(`${base}/${serviceId}/areas/order`, json({ requestId, deviceId, lockToken, areaIds, versions }))
-export const saveTechnicianCriterionEvaluation = (serviceId: string, requestId: string, deviceId: string, lockToken: string, criterionId: string, version: number, evaluation: MipEvaluation, observation: string, evidenceStoragePaths: string[]) =>
-  apiRequest<TechnicianCriterionEvaluationResult>(`${base}/${serviceId}/criteria/${criterionId}`, json({ requestId, deviceId, lockToken, version, evaluation, observation, evidenceStoragePaths }))
+export const saveTechnicianCriterionEvaluation = (serviceId: string, requestId: string, deviceId: string, lockToken: string, criterionId: string, version: number, evaluation: MipEvaluation, observation: string, evidenceStoragePaths: string[], trackFinding?: boolean) =>
+  apiRequest<TechnicianCriterionEvaluationResult>(`${base}/${serviceId}/criteria/${criterionId}`, json({
+    requestId, deviceId, lockToken, version, evaluation, observation, evidenceStoragePaths, ...(trackFinding ? { trackFinding } : {}),
+  }))
 export const saveTechnicianAreaAccess = (serviceId: string, areaId: string, requestId: string, deviceId: string, lockToken: string, version: number, withoutAccess: boolean, description: string, photoStoragePath: string | null, photoStoragePaths: string[] = photoStoragePath ? [photoStoragePath] : []) =>
   apiRequest<TechnicianAreaAccessResult>(`${base}/${serviceId}/areas/${areaId}/access`, json({ requestId, deviceId, lockToken, version, withoutAccess, description, photoStoragePath, photoStoragePaths }))
 export const createTechnicianDevice = (serviceId: string, areaId: string, requestId: string, deviceId: string, lockToken: string,
@@ -60,9 +62,9 @@ export const saveTechnicianFindingStatus = (serviceId: string, areaId: string, f
 export const saveTechnicianDeviceReview = (serviceId: string, serviceDeviceId: string, requestId: string, deviceId: string, lockToken: string, reviewId: string, version: number, input: TechnicianDeviceReviewInput, photoStoragePath: string | null) =>
   apiRequest<TechnicianDeviceReviewResult>(`${base}/${serviceId}/devices/${serviceDeviceId}/review`, json({ requestId, deviceId, lockToken, reviewId, version, ...input, photoStoragePath }))
 export const finalizeTechnicianService = (serviceId: string, requestId: string, deviceId: string, lockToken: string,
-  technicianStoragePath: string, clientStoragePath: string, clientName: string) =>
+  technicianStoragePath: string, clientStoragePath: string, clientName: string, closureNotes?: string[]) =>
   apiRequest<{ package: TechnicianServicePackage }>(`${base}/${serviceId}/finalize`,
-    json({ requestId, deviceId, lockToken, technicianStoragePath, clientStoragePath, clientName }))
+    json({ requestId, deviceId, lockToken, technicianStoragePath, clientStoragePath, clientName, ...(closureNotes?.length ? { closureNotes } : {}) }))
 
 export const technicianProductSheetUrl=async(serviceId:string,appliedProductId:string):Promise<string> =>
   (await apiRequest<{url:string}>(base+'/'+encodeURIComponent(serviceId)+'/products/'+encodeURIComponent(appliedProductId)+'/technical-sheet')).url

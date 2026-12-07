@@ -594,11 +594,12 @@ describe('technician services state', () => {
     const store = useTechnicianServicesStore()
     await store.ensurePackage(serviceId)
     expect(await store.applyDeviceCreation(serviceId, areaIds[0]!, {
-      numero: 'D-02', tipoCodigo: 'TRAMPA', ubicacion: 'Junto a la puerta',
+      tipoCodigo: 'TRAMPA', ubicacion: '',
     })).toBe('pending')
-    expect(mutationRecords[0]).toMatchObject({ kind: 'DEVICE_CREATE', areaId: areaIds[0], numero: 'D-02', status: 'PENDING' })
+    expect(mutationRecords[0]).toMatchObject({ kind: 'DEVICE_CREATE', areaId: areaIds[0], ubicacion: '', status: 'PENDING' })
+    expect(mutationRecords[0]).not.toHaveProperty('numero')
     expect(store.currentPackage?.areas[0]?.dispositivos[1]).toMatchObject({
-      numero: 'D-02', tipoNombre: 'Trampa', creadoDuranteServicio: true, creacionPendiente: true,
+      numero: '', tipoNombre: 'Trampa', creadoDuranteServicio: true, creacionPendiente: true,
     })
     expect(api.createTechnicianDevice).not.toHaveBeenCalled()
   })
@@ -612,9 +613,12 @@ describe('technician services state', () => {
       new File(['photo-1'], 'hallazgo-1.jpg', { type: 'image/jpeg' }),
       new File(['photo-2'], 'hallazgo-2.png', { type: 'image/png' }),
     ]
-    expect(await store.applyFindingCreate(serviceId, areaIds[0]!, {
+    const input = {
       descripcion: 'Abertura junto al muro', recomendacionAccion: 'Sellar el paso',
-    }, files)).toBe('pending')
+    }
+    await expect(store.applyFindingCreate(serviceId, areaIds[0]!, input, [])).rejects.toThrow('Adjunta una foto')
+    expect(mutationRecords).toHaveLength(0)
+    expect(await store.applyFindingCreate(serviceId, areaIds[0]!, input, files)).toBe('pending')
     expect(mutationRecords[0]).toMatchObject({ kind: 'FINDING_CREATE', areaId: areaIds[0], status: 'PENDING', evidences: [{ storagePath: null }, { storagePath: null }] })
     expect(mutationRecords[0]).not.toHaveProperty('responsableNombre')
     expect(mutationRecords[0]).not.toHaveProperty('responsableCorreo')
@@ -689,8 +693,9 @@ describe('technician services state', () => {
     await store.ensurePackage(serviceId)
     await store.saveSignature(serviceId, 'TECHNICIAN', new File(['tech'], 'firma.png', { type: 'image/png' }))
     await store.saveSignature(serviceId, 'CLIENT', new File(['client'], 'firma.png', { type: 'image/png' }))
-    expect(await store.finalizeService(serviceId, 'Responsable local')).toBe('pending')
-    expect(mutationRecords[0]).toMatchObject({ kind: 'SERVICE_FINALIZE', clientName: 'Responsable local', status: 'PENDING' })
+    expect(await store.finalizeService(serviceId, 'Responsable local', [' Primera nota ', ' ', 'Segunda nota'])).toBe('pending')
+    expect(mutationRecords[0]).toMatchObject({ kind: 'SERVICE_FINALIZE', clientName: 'Responsable local', status: 'PENDING',
+      closureNotes: ['Primera nota', 'Segunda nota'] })
     expect(store.currentPackage?.service.estado).toBe('EN_PROCESO')
   })
 
@@ -721,7 +726,7 @@ describe('technician services state', () => {
     expect(await store.finalizeService(serviceId, 'Responsable')).toBe('synced')
     expect(serviceMedia.uploadTechnicianSignature).toHaveBeenCalledTimes(2)
     expect(api.finalizeTechnicianService).toHaveBeenCalledWith(serviceId, expect.any(String), deviceId, lockToken,
-      expect.stringContaining('/technician/'), expect.stringContaining('/client/'), 'Responsable')
+      expect.stringContaining('/technician/'), expect.stringContaining('/client/'), 'Responsable', undefined)
     expect(store.currentPackage?.service.estado).toBe('FINALIZADO')
   })
 
@@ -749,7 +754,7 @@ describe('technician services state', () => {
     await store.saveSignature(serviceId, 'TECHNICIAN', file)
     await store.saveSignature(serviceId, 'CLIENT', file)
 
-    expect(await store.finalizeService(serviceId, 'Responsable')).toBe('pending')
+    expect(await store.finalizeService(serviceId, 'Responsable', ['Revisar la puerta.'])).toBe('pending')
     const original = mutationRecords.find(item => item.kind === 'SERVICE_FINALIZE')
     expect(original).toMatchObject({ status: 'SENDING', error: 'No se pudo subir la firma.' })
     expect(store.currentPackage?.service.estado).toBe('EN_PROCESO')
@@ -762,7 +767,7 @@ describe('technician services state', () => {
     expect(serviceMedia.uploadTechnicianSignature).toHaveBeenCalledTimes(3)
     expect(api.finalizeTechnicianService).toHaveBeenCalledTimes(1)
     expect(api.finalizeTechnicianService).toHaveBeenCalledWith(serviceId, original?.requestId, deviceId, lockToken,
-      expect.stringContaining('/technician/'), expect.stringContaining('/client/'), 'Responsable')
+      expect.stringContaining('/technician/'), expect.stringContaining('/client/'), 'Responsable', ['Revisar la puerta.'])
   })
 
   it('retries a failed edit created after the queued closure before finalizing with the same IDs', async () => {
@@ -812,7 +817,7 @@ describe('technician services state', () => {
     expect(api.saveTechnicianCriterionEvaluation).toHaveBeenCalledWith(serviceId, earlier.requestId, deviceId, lockToken,
       criterionId, 1, 'C', '', [])
     expect(api.finalizeTechnicianService).toHaveBeenCalledWith(serviceId, closure.requestId, deviceId, lockToken,
-      expect.any(String), expect.any(String), 'Responsable')
+      expect.any(String), expect.any(String), 'Responsable', undefined)
     expect(api.finalizeTechnicianService).toHaveBeenCalledTimes(1)
     expect(mutationRecords).toHaveLength(0)
   })
@@ -966,7 +971,7 @@ describe('criterion findings share physical evidence', () => {
 
   it('atomically replaces a conflicted creation instead of leaving a blocker in the queue', async () => {
     const { store } = await prepareSharedPhoto()
-    await store.applyFindingCreate(serviceId, areaIds[0]!, { descripcion: 'Grieta', recomendacionAccion: 'Reparar' }, [])
+    await store.applyFindingCreate(serviceId, areaIds[0]!, { criterionId, useCriterionEvidence: true, descripcion: 'Grieta', recomendacionAccion: 'Reparar' }, [])
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: true })
     vi.mocked(api.createTechnicianFinding).mockRejectedValueOnce(new ApiClientError('Contacto inválido', 409, 'SITE_CONTACT_INVALID'))
     expect(await store.syncPending(serviceId)).toBe('conflict')

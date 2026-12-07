@@ -1,4 +1,5 @@
 import { isServiceId } from '@/helpers/adminServices'
+import { closureNoteLength, closureNoteLimit } from '@/helpers/technicianServices'
 async function database() { return (await import('@/services/offlineDatabase')).offlineDatabase }
 
 // Borradores que todavía no admiten una operación remota (p. ej., una observación sin C/CP/NC/NA).
@@ -7,20 +8,26 @@ function key(actorId: string, serviceId: string, areaId: string, kind: string, i
   return `technician-work:${actorId}:${serviceId}:${areaId}:${kind}:${itemId}`
 }
 
-export async function loadCriterionNotes(actorId: string, serviceId: string, areaId: string, ids: string[]): Promise<Record<string, string>> {
-  const db = await database()
-  const values = await Promise.all(ids.map(async id => {
-    const value = await db.get('drafts', key(actorId, serviceId, areaId, 'criterion', id)) as { note?: string } | undefined
-    return [id, typeof value?.note === 'string' ? value.note : ''] as const
-  }))
-  return Object.fromEntries(values.filter(([, note]) => note))
+interface CriterionWorkDraft {
+  note: string
+  photos: File[]
+  retainedPaths?: string[]
 }
 
-export async function saveCriterionNote(actorId: string, serviceId: string, areaId: string, id: string, note: string, photos: File[] = []): Promise<void> {
+export async function loadCriterionDrafts(actorId: string, serviceId: string, areaId: string, ids: string[]): Promise<Record<string, CriterionWorkDraft>> {
+  const db = await database()
+  const values = await Promise.all(ids.map(async id => {
+    const value = await db.get('drafts', key(actorId, serviceId, areaId, 'criterion', id)) as CriterionWorkDraft | undefined
+    return value ? [[id, value] as const] : []
+  }))
+  return Object.fromEntries(values.flat())
+}
+
+export async function saveCriterionNote(actorId: string, serviceId: string, areaId: string, id: string, note: string, photos: File[] = [], retainedPaths?: string[]): Promise<void> {
   const db = await database()
   const storageKey = key(actorId, serviceId, areaId, 'criterion', id)
-  if (!note && !photos.length) await db.delete('drafts', storageKey)
-  else await db.put('drafts', { note: note.slice(0, 2_000), photos: [...photos] }, storageKey)
+  if (!note && !photos.length && !retainedPaths) await db.delete('drafts', storageKey)
+  else await db.put('drafts', { note: note.slice(0, 2_000), photos: [...photos], retainedPaths }, storageKey)
 }
 
 export interface AreaAccessDraft { description: string; photos: File[] }
@@ -37,32 +44,42 @@ export async function clearAreaAccessDraft(actorId: string, serviceId: string, a
   await (await database()).delete('drafts', key(actorId, serviceId, areaId, 'access', areaId))
 }
 
-export interface FindingWorkDraft {
-  description: string
-  recommendation: string
-  note: string
-  outcome: import('@/types/technicianServices').FindingReview | null
-  photos: File[]
-  useEvidence: boolean
-  open: boolean
-}
-export async function loadFindingWorkDraft(actorId: string, serviceId: string, areaId: string, itemId: string): Promise<Partial<FindingWorkDraft> | null> {
-  const value = await (await database()).get('drafts', key(actorId, serviceId, areaId, 'finding', itemId)) as FindingWorkDraft | undefined
-  if (!value || typeof value.description !== 'string' || typeof value.note !== 'string' || !Array.isArray(value.photos)) return null
-  return value
-}
-export async function saveFindingWorkDraft(actorId: string, serviceId: string, areaId: string, itemId: string, value: FindingWorkDraft | null): Promise<void> {
-  const db = await database()
-  const storageKey = key(actorId, serviceId, areaId, 'finding', itemId)
-  if (value) await db.put('drafts', value, storageKey)
-  else await db.delete('drafts', storageKey)
+export async function loadCriterionPhotos(actorId: string, serviceId: string, areaId: string, ids: string[]): Promise<Record<string, File[]>> {
+  const drafts = await loadCriterionDrafts(actorId, serviceId, areaId, ids)
+  return Object.fromEntries(Object.entries(drafts).flatMap(([id, draft]) => draft.photos?.length ? [[id, draft.photos]] : []))
 }
 
-export async function loadCriterionPhotos(actorId: string, serviceId: string, areaId: string, ids: string[]): Promise<Record<string, File[]>> {
+function closureNotesKey(actorId: string, serviceId: string): string {
+  if (!isServiceId(actorId) || !isServiceId(serviceId)) throw new Error('El contexto del borrador no es válido.')
+  return `technician-work:${actorId}:${serviceId}:closure-notes`
+}
+
+function normalizeClosureNotes(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((note): note is string => typeof note === 'string' && Boolean(note.trim()))
+    .slice(0, closureNoteLimit).map(note => note.slice(0, closureNoteLength)) : []
+}
+
+export async function loadClosureNotes(actorId: string, serviceId: string): Promise<string[]> {
+  const storageKey = closureNotesKey(actorId, serviceId)
+  try {
+    const pending = JSON.parse(localStorage.getItem(storageKey) ?? 'null') as { notes?: unknown } | null
+    if (Array.isArray(pending?.notes)) return normalizeClosureNotes(pending.notes)
+  } catch { /* IndexedDB remains available when localStorage is disabled. */ }
+  return normalizeClosureNotes(await (await database()).get('drafts', storageKey))
+}
+
+export async function saveClosureNotes(actorId: string, serviceId: string, notes: string[], previousWrite: Promise<void>): Promise<void> {
+  const storageKey = closureNotesKey(actorId, serviceId)
+  const values = normalizeClosureNotes(notes)
+  let pending: string | undefined
+  try {
+    const checkpoint = JSON.stringify({ id: crypto.randomUUID(), notes: values })
+    localStorage.setItem(storageKey, checkpoint)
+    pending = checkpoint
+  } catch { /* The draft can still be saved in IndexedDB. */ }
+  await previousWrite
   const db = await database()
-  const values = await Promise.all(ids.map(async id => {
-    const value = await db.get('drafts', key(actorId, serviceId, areaId, 'criterion', id)) as { photos?: File[] } | undefined
-    return [id, value?.photos ?? []] as const
-  }))
-  return Object.fromEntries(values.filter(([, photos]) => photos.length))
+  if (values.length) await db.put('drafts', values, storageKey)
+  else await db.delete('drafts', storageKey)
+  if (pending && localStorage.getItem(storageKey) === pending) localStorage.removeItem(storageKey)
 }

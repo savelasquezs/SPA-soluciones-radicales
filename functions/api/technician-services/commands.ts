@@ -172,10 +172,12 @@ export async function createTechnicianSiteArea(
     select id from public.criterios_mip
     where activo and (not solo_area_externa or $1::boolean)
     order by id for share`, [input.esExterna])).rows.map(item => item.id)
-  if (!applicable.length || applicable.length !== criteria.length ||
-    criteria.some(item => !applicable.includes(item.criterioId))) {
+  if (!applicable.length) throw new ApiError(422, 'No hay criterios MIP configurados para este tipo de Área.', 'AREA_CRITERIA_UNAVAILABLE')
+  if (criteria.length && (applicable.length !== criteria.length ||
+    criteria.some(item => !applicable.includes(item.criterioId)))) {
     throw new ApiError(409, 'Los criterios MIP cambiaron. Actualiza el servicio antes de registrar esta Área.', 'AREA_CRITERIA_CONFLICT')
   }
+  const evaluations = criteria.length ? criteria : applicable.map(criterioId => ({ id: crypto.randomUUID(), criterioId }))
   const count = (await client.query<{ total: number }>(
     'select count(*)::integer as total from public.servicio_areas where servicio_id=$1', [serviceId],
   )).rows[0]?.total ?? 0
@@ -193,13 +195,14 @@ export async function createTechnicianSiteArea(
     select requested.id,$1,$2,$3,c.id,c.nombre,c.solo_area_externa
     from unnest($4::uuid[],$5::uuid[]) as requested(id,criterio_id)
     join public.criterios_mip c on c.id=requested.criterio_id`,
-  [serviceId, serviceAreaId, areaId, criteria.map(item => item.id), criteria.map(item => item.criterioId)])
-  if (inserted.rowCount !== criteria.length) throw new ApiError(409, 'Los criterios MIP cambiaron. Actualiza el servicio.', 'AREA_CRITERIA_CONFLICT')
+  [serviceId, serviceAreaId, areaId, evaluations.map(item => item.id), evaluations.map(item => item.criterioId)])
+  if (inserted.rowCount !== evaluations.length) throw new ApiError(409, 'Los criterios MIP cambiaron. Actualiza el servicio.', 'AREA_CRITERIA_CONFLICT')
   await audit(client, userId, 'SEDE_AREA_CREADA_POR_TECNICO', serviceId,
     { siteId: site.siteId, areaId, serviceAreaId, nombre, esExterna: input.esExterna })
-  const area = (await getTechnicianPackage(client, userId, serviceId)).areas.find(item => item.id === serviceAreaId)
+  const { areas, areaCriteriaCatalog } = await getTechnicianPackage(client, userId, serviceId)
+  const area = areas.find(item => item.id === serviceAreaId)
   if (!area) throw new ApiError(500, 'No fue posible recuperar el Área creada.', 'UNEXPECTED')
-  return { area }
+  return { area, areaCriteriaCatalog }
 }
 
 export async function saveTechnicianAreaOrder(
@@ -263,6 +266,7 @@ export async function saveTechnicianCriterionEvaluation(
   evaluation: MipEvaluation,
   observation: string,
   evidenceStoragePaths: string[] = [],
+  trackFinding = false,
 ): Promise<TechnicianCriterionEvaluationResult> {
   const service = await assignedServiceState(client, userId, serviceId, true)
   if (service.tipo_servicio !== 'PRINCIPAL' || service.estado !== 'EN_PROCESO') {
@@ -284,6 +288,9 @@ export async function saveTechnicianCriterionEvaluation(
     throw new ApiError(409, 'El criterio cambió. Conservamos tu respuesta para que decidas cómo continuar.', 'VERSION_CONFLICT', { remote: current })
   }
   const normalizedObservation = observation.trim()
+  if (trackFinding && evidenceStoragePaths.length && !normalizedObservation) {
+    throw new ApiError(422, 'Escribe una observación para las fotos del criterio.', 'VALIDATION')
+  }
   const removedEvidenceStoragePaths = current.evidenciasStoragePaths.filter(path => !evidenceStoragePaths.includes(path))
   const { rows } = await client.query<TechnicianCriterion>(`update public.evaluaciones_mip_area set evaluacion=$3,observacion=$4
     ,evidencias_storage_paths=$5::jsonb
@@ -298,7 +305,29 @@ export async function saveTechnicianCriterionEvaluation(
     hasObservation: Boolean(normalizedObservation),
     evidenceCount: evidenceStoragePaths.length,
   })
-  return { criterion: rows[0]!, removedEvidenceStoragePaths: await unreferencedFindingPhotos(client, removedEvidenceStoragePaths) }
+  const finding = trackFinding && evidenceStoragePaths.length
+    ? await saveCriterionFinding(client, userId, serviceId, deviceId, lockToken, current.areaId, criterionId, normalizedObservation, evidenceStoragePaths)
+    : undefined
+  return { criterion: rows[0]!, finding, removedEvidenceStoragePaths: await unreferencedFindingPhotos(client, removedEvidenceStoragePaths) }
+}
+
+async function saveCriterionFinding(client: PoolClient, userId: string, serviceId: string, deviceId: string,
+  lockToken: string, areaId: string, criterionId: string, observation: string, paths: string[]): Promise<TechnicianFinding> {
+  const existing = (await client.query<{ id: string }>(`select id from public.hallazgos
+    where servicio_apertura_id=$1 and evaluacion_apertura_id=$2
+    order by (id=$2) desc, fecha_apertura, id limit 1`, [serviceId, criterionId])).rows[0]
+  if (!existing) {
+    const { finding } = await createTechnicianFinding(client, userId, serviceId, deviceId, lockToken, areaId, criterionId,
+      { criterionId, descripcion: observation, recomendacionAccion: 'Revisar en la próxima visita.' }, paths)
+    return finding
+  }
+  if (existing.id === criterionId) await client.query(`update public.hallazgos
+    set descripcion=$2,evidencias_apertura_storage_paths=$3::jsonb
+    where id=$1 and (descripcion is distinct from $2 or evidencias_apertura_storage_paths is distinct from $3::jsonb)`,
+  [criterionId, observation, JSON.stringify(paths)])
+  const finding = await getFinding(client, existing.id, serviceId)
+  if (!finding) throw new ApiError(500, 'No fue posible recuperar el Hallazgo del criterio.', 'UNEXPECTED')
+  return finding
 }
 
 type TechnicianDeviceReviewContext = Pick<TechnicianDevice, 'id' | 'dispositivoId' | 'numero' | 'ubicacion' | 'tipoCodigo' | 'estadoAnterior' | 'plagas'> & {
@@ -324,11 +353,9 @@ export async function createTechnicianDevice(
     throw new ApiError(409, 'Los dispositivos solo se crean durante un servicio Principal En proceso.', 'SERVICE_NOT_IN_PROGRESS')
   }
   await assertExecutionLock(client, userId, serviceId, phoneId, lockToken)
-  const numero = input.numero.trim()
   const ubicacion = input.ubicacion.trim()
   const tipoCodigo = input.tipoCodigo.trim()
-  if (!numero || numero.length > 100) throw new ApiError(422, 'El número del dispositivo es obligatorio y no puede superar 100 caracteres.', 'VALIDATION')
-  if (!ubicacion || ubicacion.length > 500) throw new ApiError(422, 'La ubicación es obligatoria y no puede superar 500 caracteres.', 'VALIDATION')
+  if (ubicacion.length > 500) throw new ApiError(422, 'La ubicación no puede superar 500 caracteres.', 'VALIDATION')
   if (!tipoCodigo || tipoCodigo.length > 160) throw new ApiError(422, 'Selecciona un tipo de dispositivo válido.', 'VALIDATION')
   const context = (await client.query<{
     source_area_id: string
@@ -345,8 +372,14 @@ export async function createTechnicianDevice(
     where sa.id=$2 and sa.servicio_id=$1 for update of sa`, [serviceId, areaId, tipoCodigo])).rows[0]
   if (!context) throw new ApiError(422, 'El Área o el tipo de dispositivo no pertenece al paquete congelado del servicio.', 'DEVICE_TYPE_INVALID')
   if (context.area_without_access) throw new ApiError(409, 'Habilita el acceso al Área antes de agregar un dispositivo.', 'AREA_WITHOUT_ACCESS')
-  await client.query('select pg_advisory_xact_lock(hashtextextended($1,0))', [`technician-device-number:${context.site_id}:${numero.toLocaleLowerCase('es')}`])
-  if ((await client.query('select 1 from public.dispositivos where sede_id=$1 and lower(btrim(numero))=lower(btrim($2)) limit 1',
+  await client.query('select pg_advisory_xact_lock(hashtextextended($1,0))', [`technician-device-number:${context.site_id}`])
+  let numero = input.numero
+  if (numero === undefined) {
+    const next = await client.query<{ consecutive: string }>(`select
+      (coalesce(max(substring(upper(btrim(numero)) from '^(?:D-)?([0-9]+)$')::numeric), 0) + 1)::text as consecutive
+      from public.dispositivos where sede_id=$1`, [context.site_id])
+    numero = next.rows[0]!.consecutive
+  } else if ((await client.query('select 1 from public.dispositivos where sede_id=$1 and lower(btrim(numero))=lower(btrim($2)) limit 1',
     [context.site_id, numero])).rowCount) {
     throw new ApiError(409, 'Ya existe un dispositivo con ese número en la Sede.', 'DEVICE_NUMBER_CONFLICT')
   }
@@ -536,7 +569,7 @@ export async function saveTechnicianFindingStatus(
     throw new ApiError(409, 'No se puede modificar la evaluación histórica.', 'FINDING_CLOSED')
   }
   const merged = [...new Set([...(previous?.evidencias_storage_paths ?? []), ...evidenceStoragePaths])]
-  if (merged.length > 10 || (input.estado === 'CERRADO' && !merged.length)) {
+  if (merged.length > 10 || (input.estado === 'CERRADO' && !merged.length && !input.confirmResolved)) {
     throw new ApiError(422, input.estado === 'CERRADO'
       ? 'Adjunta una fotografía para cerrar el Hallazgo.' : 'Puedes agregar hasta diez fotos por revisión.', 'VALIDATION')
   }
@@ -546,9 +579,10 @@ export async function saveTechnicianFindingStatus(
       servicio_cierre_id=case when $2='CERRADO' then $3::uuid else null end,
       fecha_cierre=case when $2='CERRADO' then now() else null end,
       evidencias_cierre_storage_paths=case when $2='CERRADO' then $4::jsonb else null end,
-      observacion_cierre=case when $2='CERRADO' then nullif($5,'') else null end
+      observacion_cierre=case when $2='CERRADO' then nullif($5,'') else null end,
+      cierre_confirmado=($2='CERRADO' and $6::boolean)
       where id=$1`,
-    [findingId, nextState, serviceId, JSON.stringify(merged), input.observacionCierre.trim()])
+    [findingId, nextState, serviceId, JSON.stringify(merged), input.observacionCierre.trim(), input.confirmResolved === true])
   await client.query(`insert into public.hallazgo_seguimientos
       (hallazgo_id,servicio_id,resultado,estado_anterior,tecnico_id,observacion,evidencias_storage_paths)
       values($1,$2,$3,$4,$5,nullif($6,''),$7::jsonb)
@@ -561,7 +595,7 @@ export async function saveTechnicianFindingStatus(
   if (!finding) throw new ApiError(500, 'No fue posible recuperar la evaluación guardada.', 'UNEXPECTED')
   await audit(client, userId, 'SERVICIO_HALLAZGO_EVALUADO', serviceId, {
     areaId, findingId, previousOutcome: current.resultadoSeguimiento ?? null,
-    outcome: input.estado, evidenceCount: merged.length, previousState: current.estado,
+    outcome: input.estado, evidenceCount: merged.length, previousState: current.estado, confirmResolved: input.confirmResolved === true,
   })
   return { finding }
 }
@@ -839,6 +873,7 @@ export async function finalizeTechnicianService(
   technicianStoragePath: string,
   clientStoragePath: string,
   clientName: string,
+  closureNotes: string[] = [],
 ): Promise<{ package: TechnicianServicePackage }> {
   const service = await assignedServiceState(client, userId, serviceId, true)
   if (service.estado !== 'EN_PROCESO') {
@@ -851,7 +886,7 @@ export async function finalizeTechnicianService(
       or (not sa.sin_acceso
         and not exists(select 1 from public.evaluaciones_mip_area e where e.servicio_area_id=sa.id and e.evaluacion is null)
         and not exists(select 1 from public.servicio_dispositivos sd left join public.revisiones_dispositivos r
-          on r.servicio_dispositivo_id=sd.id where sd.servicio_area_id=sa.id and (r.id is null
+          on r.servicio_dispositivo_id=sd.id where sd.servicio_area_id=sa.id and not sd.creado_durante_servicio and (r.id is null
             or (r.estado_observado<>sd.estado_anterior_snapshot and r.estado_observado in ('DANADO','FUERA_DE_USO') and r.foto_storage_path is null))))
     )`, [serviceId])).rows[0]?.count ?? 0
   if (incomplete) throw new ApiError(422, 'Completa todas las Áreas y dispositivos antes de finalizar.', 'SERVICE_INCOMPLETE')
@@ -876,8 +911,8 @@ export async function finalizeTechnicianService(
   if (!normalizedClientName || normalizedClientName.length > 200) throw new ApiError(422, 'Indica el nombre de quien firma por el cliente.', 'VALIDATION')
   await client.query(`update public.servicios set estado='FINALIZADO',fin_real=now(),
     firma_tecnico_storage_path=$2,firma_tecnico_usuario_id=$3,
-    firma_cliente_storage_path=$4,firma_cliente_nombre=$5,firma_cliente_at=now()
-    where id=$1`, [serviceId, technicianStoragePath, userId, clientStoragePath, normalizedClientName])
+    firma_cliente_storage_path=$4,firma_cliente_nombre=$5,firma_cliente_at=now(),observaciones_cierre=$6::text[]
+    where id=$1`, [serviceId, technicianStoragePath, userId, clientStoragePath, normalizedClientName, closureNotes])
   await client.query('delete from private.service_execution_locks where service_id=$1', [serviceId])
   await queueServiceCertificates(client, userId, serviceId)
   await audit(client, userId, 'SERVICIO_FINALIZADO', serviceId, { deviceId, clientSigner: normalizedClientName })

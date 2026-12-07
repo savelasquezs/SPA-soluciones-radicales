@@ -21,34 +21,42 @@ const device: TechnicianDevice = {
 describe('TechnicianDeviceReviewEditor', () => {
   it('records only pests that were actually evidenced and requires a photo for a new damaged state', async () => {
     const wrapper = mount(TechnicianDeviceReviewEditor, { props: { device, mutation: null, editable: true, syncing: false, expanded: true } })
-    expect(wrapper.find('input[type="number"]').exists()).toBe(false)
-    expect(wrapper.text()).toContain('Sin seleccionar = no se evidencia')
+    const cockroach = wrapper.get<HTMLInputElement>('input[aria-label="Cantidad · Cucaracha"]')
+    const ant = wrapper.get<HTMLInputElement>('input[aria-label="Cantidad · Hormiga"]')
+    expect(cockroach.element.value).toBe('')
+    expect(ant.element.value).toBe('')
     await wrapper.get('select').setValue('DANADO')
     const draftsBeforePest = wrapper.emitted('draft') ?? []
-    await wrapper.findAll('.pest-chip')[0]!.trigger('click')
+    await cockroach.trigger('focus')
     const draftsAfterPest = wrapper.emitted('draft') ?? []
     expect(draftsAfterPest).toHaveLength(draftsBeforePest.length)
     const latestDraft = draftsAfterPest[draftsAfterPest.length - 1]!
     expect((latestDraft[0] as { capturas: unknown[] }).capturas).toEqual([])
-    await wrapper.get('input[type="number"]').setValue('3')
+    await cockroach.setValue('3')
+    await ant.setValue('2')
     await wrapper.findAll('button').find(button => button.text() === 'Guardar puesto de monitoreo')!.trigger('click')
     expect(wrapper.text()).toContain('Adjunta una fotografía del cambio de estado.')
     expect(wrapper.emitted('save')).toBeUndefined()
 
     const photo = new File(['photo'], 'dano.jpg', { type: 'image/jpeg' })
-    Object.defineProperty(wrapper.findAll('input[type="file"]')[0]!.element, 'files', { configurable: true, value: [photo] })
-    await wrapper.findAll('input[type="file"]')[0]!.trigger('change')
+    const gallery = wrapper.find('input[type="file"]:not([capture])')
+    Object.defineProperty(gallery.element, 'files', { configurable: true, value: [photo] })
+    await gallery.trigger('change')
     await wrapper.findAll('button').find(button => button.text() === 'Guardar puesto de monitoreo')!.trigger('click')
     expect(wrapper.emitted('save')?.[0]).toEqual([expect.objectContaining({
       estadoObservado: 'DANADO',
-      capturas: [{ plagaCodigo: 'CUCARACHA', cantidad: 3 }],
+      capturas: [{ plagaCodigo: 'CUCARACHA', cantidad: 3 }, { plagaCodigo: 'HORMIGA', cantidad: 2 }],
     }), photo])
   })
 
-  it('treats zero as no evidence instead of requiring a minimum capture', async () => {
+  it('removes captures whose quantity is cleared or set to zero', async () => {
     const wrapper = mount(TechnicianDeviceReviewEditor, { props: { device, mutation: null, editable: true, syncing: false, expanded: true } })
-    await wrapper.findAll('.pest-chip')[0]!.trigger('click')
-    await wrapper.get('input[type="number"]').setValue('0')
+    const cockroach = wrapper.get('input[aria-label="Cantidad · Cucaracha"]')
+    const ant = wrapper.get('input[aria-label="Cantidad · Hormiga"]')
+    await cockroach.setValue('3')
+    await ant.setValue('2')
+    await cockroach.setValue('0')
+    await ant.setValue('')
     await wrapper.findAll('button').find(button => button.text() === 'Guardar puesto de monitoreo')!.trigger('click')
     expect(wrapper.emitted('save')?.[0]?.[0]).toMatchObject({ capturas: [] })
   })

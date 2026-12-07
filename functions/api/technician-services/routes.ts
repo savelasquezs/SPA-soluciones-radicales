@@ -1,4 +1,5 @@
 import { criterionPhotoOwner } from '../../../src/helpers/serviceEvidence'
+import { validServiceClosureNotes } from '../../../src/helpers/technicianServices'
 import { unreferencedFindingPhotos } from './finding-evidence'
 import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -17,7 +18,11 @@ import { technicianProductSheetUrl } from '../service-results/productSheets'
 
 type Environment = { Variables: { identity: Identity } }
 export const technicianServiceRoutes = new Hono<Environment>()
-technicianServiceRoutes.use('*', bodyLimit({ maxSize: 50_000, onError: context => context.json({ error: 'La información enviada supera el tamaño permitido.', code: 'VALIDATION' }, 413) }))
+const oversizedBody = (context: Context) => context.json({ error: 'La información enviada supera el tamaño permitido.', code: 'VALIDATION' }, 413)
+const standardBodyLimit = bodyLimit({ maxSize: 50_000, onError: oversizedBody })
+const closureBodyLimit = bodyLimit({ maxSize: 256_000, onError: oversizedBody })
+technicianServiceRoutes.use('*', (context, next) =>
+  (context.req.method === 'POST' && context.req.path.endsWith('/finalize') ? closureBodyLimit : standardBodyLimit)(context, next))
 
 function id(value: unknown): string {
   if (!isServiceId(value)) throw new ApiError(422, 'El identificador no es válido.', 'VALIDATION')
@@ -146,9 +151,12 @@ technicianServiceRoutes.post('/:id/finalize', async context => {
   const technicianStoragePath = requiredString(payload.technicianStoragePath, 'La firma del Técnico es obligatoria.', 1_000)
   const clientStoragePath = requiredString(payload.clientStoragePath, 'La firma del cliente es obligatoria.', 1_000)
   const clientName = requiredString(payload.clientName, 'Indica el nombre de quien firma por el cliente.', 200)
+  const notes = payload.closureNotes === undefined ? [] : payload.closureNotes
+  if (!validServiceClosureNotes(notes)) throw new ApiError(422, 'Las observaciones y recomendaciones del cierre no son válidas.', 'VALIDATION')
+  const closureNotes = notes.map(note => note.trim())
   assertServiceSignatureStoragePath(technicianStoragePath, serviceId, 'TECHNICIAN')
   assertServiceSignatureStoragePath(clientStoragePath, serviceId, 'CLIENT')
-  const commandPayload = { deviceId, technicianStoragePath, clientStoragePath, clientName }
+  const commandPayload = { deviceId, technicianStoragePath, clientStoragePath, clientName, ...(closureNotes.length ? { closureNotes } : {}) }
   const result = await read(context, (client, technician) => technicianCommand(client, technician.id, requestId, 'SERVICE_FINALIZE', serviceId, null,
     commandPayload, async () => {
       const [technicianExists, clientExists] = await Promise.all([
@@ -157,7 +165,7 @@ technicianServiceRoutes.post('/:id/finalize', async context => {
       ])
       if (!technicianExists || !clientExists) throw new ApiError(422, 'Una firma todavía no está disponible. Vuelve a intentarlo.', 'SIGNATURE_NOT_FOUND')
       return finalizeTechnicianService(client, technician.id, serviceId, deviceId, lockToken,
-        technicianStoragePath, clientStoragePath, clientName)
+        technicianStoragePath, clientStoragePath, clientName, closureNotes)
     }))
   kickServiceJobs()
   return context.json(result)
@@ -318,10 +326,12 @@ technicianServiceRoutes.post('/:id/criteria/:criterionId', async context => {
   const evaluation = payload.evaluation as 'C' | 'CP' | 'NC' | 'NA'
   const evidenceStoragePaths = criterionEvidencePaths(payload.evidenceStoragePaths)
   for (const storagePath of evidenceStoragePaths) assertCriterionEvidenceStoragePath(storagePath, serviceId, criterionId)
-  const input = { deviceId, criterionId, version: expected, evaluation, observation: payload.observation, evidenceStoragePaths }
+  const trackFinding = payload.trackFinding === true
+  const input = { deviceId, criterionId, version: expected, evaluation, observation: payload.observation, evidenceStoragePaths,
+    ...(trackFinding ? { trackFinding } : {}) }
   const saved = await read(context, (client, technician) => technicianCommand(client, technician.id, requestId, 'CRITERION_EVALUATION', serviceId, expected,
     input, async () => {
-      const result = await saveTechnicianCriterionEvaluation(client, technician.id, serviceId, deviceId, lockToken, criterionId, expected, evaluation, payload.observation as string, evidenceStoragePaths)
+      const result = await saveTechnicianCriterionEvaluation(client, technician.id, serviceId, deviceId, lockToken, criterionId, expected, evaluation, payload.observation as string, evidenceStoragePaths, trackFinding)
       for (const storagePath of evidenceStoragePaths) if (!await criterionEvidenceObjectExists(storagePath, serviceId, criterionId)) {
         throw new ApiError(422, 'Una fotografía todavía no está disponible. Vuelve a cargarla.', 'PHOTO_NOT_FOUND', { storagePath })
       }
@@ -384,9 +394,9 @@ technicianServiceRoutes.post('/:id/areas/:areaId/devices', async context => {
   const permanentDeviceId = id(payload.permanentDeviceId)
   const serviceDeviceId = id(payload.serviceDeviceId)
   const input = {
-    numero: requiredString(payload.numero, 'El número del dispositivo es obligatorio.', 100),
+    ...(payload.numero === undefined ? {} : { numero: requiredString(payload.numero, 'El número del dispositivo no es válido.', 100) }),
     tipoCodigo: requiredString(payload.tipoCodigo, 'Selecciona un tipo de dispositivo.', 160),
-    ubicacion: requiredString(payload.ubicacion, 'La ubicación del dispositivo es obligatoria.', 500),
+    ubicacion: optionalString(payload.ubicacion === undefined ? '' : payload.ubicacion, 500).trim(),
   }
   const commandPayload = { deviceId, areaId, permanentDeviceId, serviceDeviceId, ...input }
   return context.json(await read(context, (client, technician) => technicianCommand(client, technician.id, requestId, 'DEVICE_CREATE', serviceId, null,
@@ -495,6 +505,7 @@ technicianServiceRoutes.post('/:id/areas/:areaId/findings/:findingId/status', as
   const expected = version(payload.version)
   if (payload.estado !== 'SIN_CAMBIOS' && payload.estado !== 'EN_PROCESO' && payload.estado !== 'CERRADO') throw new ApiError(422, 'El estado del Hallazgo no es válido.', 'VALIDATION')
   const input = { estado: payload.estado, observacionCierre: optionalString(payload.observacionCierre),
+    ...(payload.estado === 'CERRADO' && payload.confirmResolved === true ? { confirmResolved: true } : {}),
     criterionId: payload.criterionId == null ? undefined : id(payload.criterionId) } as const
   const evidenceStoragePaths = findingEvidencePaths(payload.evidenceStoragePaths)
   for (const storagePath of evidenceStoragePaths) {

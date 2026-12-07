@@ -6,7 +6,7 @@ import BaseButton from '@/components/base/BaseButton.vue'
 import StatusBadge from '@/components/base/StatusBadge.vue'
 import EvidenceLightbox from '@/components/base/EvidenceLightbox.vue'
 import { useEvidenceGallery } from '@/composables/useEvidenceGallery'
-import { findingLabel, findingTone, insightDate } from '@/helpers/siteInsights'
+import { findingLabel, findingReviewLabel, findingTone, insightDate } from '@/helpers/siteInsights'
 import type { SiteFinding } from '@/types/siteInsights'
 const props = defineProps<{ siteId: string; finding: SiteFinding }>()
 const emit = defineEmits<{ close: [] }>()
@@ -32,7 +32,7 @@ function showFollowup(reviewPhotos: SiteFinding['photos']): void {
       <p v-if="finding.openingService.state === 'EN_PROCESO'" class="insight-provisional">Registrado en un servicio en curso.</p>
       <p v-if="finding.criterionName" class="insight-muted">Criterio · {{ finding.criterionName }}</p>
       <div><h3>Hallazgo</h3><p>{{ finding.description }}</p></div>
-      <div><h3>Recomendación o acción correctiva</h3><p>{{ finding.recommendation }}</p></div>
+      <div v-if="finding.recommendation"><h3>Recomendación o acción correctiva</h3><p>{{ finding.recommendation }}</p></div>
       <dl><div><dt>Responsable de la acción</dt><dd>{{ finding.responsibleName }}</dd></div><div v-if="finding.responsibleEmail"><dt>Correo del responsable</dt><dd>{{ finding.responsibleEmail }}</dd></div></dl>
       <div class="insight-divider"><h3>Apertura</h3></div>
       <dl><div><dt>Fecha</dt><dd>{{ insightDate(finding.openedAt,true) }}</dd></div><div><dt>Servicio</dt><dd><RouterLink class="insight-link" :to="`/servicios/${finding.openingService.id}`">{{ finding.openingService.number }}</RouterLink></dd></div><div><dt>Técnico responsable del servicio</dt><dd>{{ finding.openingService.technician }}</dd></div></dl>
@@ -40,7 +40,7 @@ function showFollowup(reviewPhotos: SiteFinding['photos']): void {
       <section v-if="followups.length" class="finding-followup-history">
         <div class="insight-divider"><h3>Seguimiento por visita</h3></div>
         <dl v-for="review in followups" :key="review.service.id" class="finding-followup-row">
-          <div><dt>Resultado</dt><dd>{{ review.result === 'SIN_CAMBIOS' ? 'Sigue igual' : review.result === 'EN_PROCESO' ? 'En proceso' : 'Cerrado' }}</dd></div>
+          <div><dt>Resultado</dt><dd>{{ findingReviewLabel(review.result) }}</dd></div>
           <div><dt>Visita</dt><dd><RouterLink class="insight-link" :to="`/servicios/${review.service.id}`">{{ review.service.number }}</RouterLink> · {{ insightDate(review.reviewedAt, true) }}</dd></div>
           <div><dt>Técnico</dt><dd>{{ review.service.technician }}</dd></div>
           <div v-if="review.notes"><dt>Observación</dt><dd>{{ review.notes }}</dd></div>

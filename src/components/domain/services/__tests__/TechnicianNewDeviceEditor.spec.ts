@@ -10,14 +10,14 @@ const types = [{
 }]
 
 describe('TechnicianNewDeviceEditor', () => {
-  it('validates the permanent device fields and emits normalized input', async () => {
+  it('submits a trap without a number or location and trims an entered location', async () => {
     const wrapper = mount(TechnicianNewDeviceEditor, { props: { deviceTypes: types, saving: false } })
+    expect(wrapper.find('#new-device-number').exists()).toBe(false)
     await wrapper.get('form').trigger('submit')
-    expect(wrapper.text()).toContain('Escribe el número')
-    await wrapper.get('#new-device-number').setValue(' D-02 ')
+    expect(wrapper.emitted('save')?.[0]).toEqual([{ tipoCodigo: 'TRAMPA_ADHESIVA', ubicacion: '' }])
     await wrapper.get('#new-device-location').setValue(' Junto a la puerta ')
     await wrapper.get('form').trigger('submit')
-    expect(wrapper.emitted('save')?.[0]).toEqual([{ numero: 'D-02', tipoCodigo: 'TRAMPA_ADHESIVA', ubicacion: 'Junto a la puerta' }])
+    expect(wrapper.emitted('save')?.[1]).toEqual([{ tipoCodigo: 'TRAMPA_ADHESIVA', ubicacion: 'Junto a la puerta' }])
   })
 
   it('loads a conflict for explicit correction or discard', async () => {

@@ -13,8 +13,9 @@ import ServiceSpeciesCharts from '@/components/domain/services/ServiceSpeciesCha
 import { buildCapturePointSummary } from '@/helpers/serviceSpecies'
 import {
   areaCompliance, bogotaDate, bogotaTime, elapsedMinutes,
-  reportEvidence, reportMetrics, scoreText, type ReportEvidenceState,
+  reportEvidence, reportFindings, reportMetrics, scoreText, type ReportEvidenceState,
 } from '@/helpers/serviceReport'
+import { findingReviewLabel } from '@/helpers/siteInsights'
 import { fetchServiceResults, serviceEvidenceUrl, adminProductSheetUrl } from '@/services/serviceResultsService'
 import { getReportShareOptions, resolvePublicServiceReport, publicReportPhotoUrl, publicProductSheetUrl } from '@/services/reportSharingService'
 import { openProtectedDocument } from '@/helpers/openProtectedDocument'
@@ -48,12 +49,22 @@ onBeforeUnmount(() => { version++ })
 const images = computed(() => report.value ? reportEvidence(report.value) : [])
 const metrics = computed(() => report.value ? reportMetrics(report.value) : null)
 const captureSummary = computed(() => report.value ? buildCapturePointSummary(report.value.areas) : null)
-const findings = computed(() => (report.value?.areas.flatMap(area =>
-  area.hallazgos.map(finding => ({ ...finding, area: area.nombre }))) ?? []).sort((a, b) => {
-  const priority = (finding: {estado:string;anterior:boolean}) =>
-    finding.estado === 'CERRADO' ? 2 : finding.anterior ? 0 : 1
-  return priority(a) - priority(b) || a.fechaApertura.localeCompare(b.fechaApertura)
-}))
+const findings = computed(() => reportFindings(report.value?.areas ?? []))
+const openingFindingTargets = computed(() => {
+  const observations = new Map<string, string>()
+  for (const area of report.value?.areas ?? []) {
+    for (const criterion of area.criterios) {
+      if (criterion.id && criterion.observacion?.trim()) observations.set(`${area.id}:${criterion.id}`, criterion.observacion.trim())
+    }
+  }
+  const targets = new Map<string, string>()
+  findings.value.forEach((finding, index) => {
+    if (finding.anterior || !finding.evaluacionAperturaId) return
+    const key = `${finding.areaId}:${finding.evaluacionAperturaId}`
+    if (!targets.has(key) && observations.get(key) === finding.descripcion.trim()) targets.set(key, '#finding-' + index)
+  })
+  return targets
+})
 const evidenceOwners = computed(() => {
   const owners = new Map<string, string>()
   findings.value.forEach((finding, index) => {
@@ -71,9 +82,6 @@ function findingPhotos(photos: string[], owner: string): string[] {
 }
 function evidenceTarget(path: string): string { return evidenceOwners.value.get(path) ?? 'report-findings-title' }
 const unresolvedFindings = computed(() => findings.value.filter(finding => finding.estado !== 'CERRADO').length)
-const findingReviewLabel: Record<string,string> = {
-  SIN_CAMBIOS: 'Sigue pendiente', EN_PROCESO: 'En proceso', CERRADO: 'Solucionado',
-}
 const missingImages = computed(() => images.value.filter(item => ['MISSING','ERROR'].includes(states[item.path] ?? 'IDLE')).length)
 const activeImage = computed(() => selectedIndex.value === null ? null : images.value[selectedIndex.value] ?? null)
 const activeImageState = computed((): ReportEvidenceState => activeImage.value ? states[activeImage.value.path] ?? 'IDLE' : 'IDLE')
@@ -330,9 +338,10 @@ watch(() => [serviceId.value, publicToken.value], () => { void loadReport() }, {
               </template>
               <p v-else-if="!area.criterios.length" class="report-document__empty">Sin criterios evaluados en esta área.</p>
               <div v-for="(criterion,index) in area.sinAcceso ? [] : area.criterios" :key="index" class="report-criterion">
-                <div class="report-criterion__text"><strong>{{ criterion.nombre }}</strong><p v-if="criterion.observacion">{{ criterion.observacion }}</p></div>
+                <div class="report-criterion__text"><strong>{{ criterion.nombre }}</strong><p v-if="criterion.observacion && !openingFindingTargets.has(`${area.id}:${criterion.id}`)">{{ criterion.observacion }}</p></div>
                 <span class="report-evaluation" :class="'report-evaluation--' + (criterion.evaluacion || 'NA')">{{ grade[criterion.evaluacion ?? ''] || 'Sin evaluar' }}</span>
-                <p v-if="sharedCriterionPhotos(criterion.fotos).length" class="report-finding__meta"><a :href="'#' + evidenceTarget(sharedCriterionPhotos(criterion.fotos)[0]!)">Evidencia compartida con el hallazgo</a></p>
+                <p v-if="openingFindingTargets.has(`${area.id}:${criterion.id}`)" class="report-finding__meta"><a :href="openingFindingTargets.get(`${area.id}:${criterion.id}`)">Ver hallazgo del criterio</a></p>
+                <p v-else-if="sharedCriterionPhotos(criterion.fotos).length" class="report-finding__meta"><a :href="'#' + evidenceTarget(sharedCriterionPhotos(criterion.fotos)[0]!)">Evidencia compartida con el hallazgo</a></p>
                 <div v-if="criterionPhotos(criterion.fotos).length" class="report-photo-row">
                   <ReportEvidence v-for="(path,i) in criterionPhotos(criterion.fotos)" :key="path" :path="path" :caption="'Evidencia · ' + criterion.nombre + ' · Foto ' + (i+1)" :state="photoState(path)" :url="urls[path]" @open="openImage" @failed="imageError" />
                 </div>
@@ -349,6 +358,7 @@ watch(() => [serviceId.value, publicToken.value], () => { void loadReport() }, {
               <p class="report-document__section-intro">
                 {{ captureSummary.total }} individuo(s) registrados · {{ captureSummary.reviewed }} puesto(s) revisado(s) ·
                 {{ captureSummary.captured }} con capturas · {{ captureSummary.withoutCaptures }} sin capturas.
+                <span v-if="captureSummary.installed"> {{ captureSummary.installed }} puesto(s) instalado(s) en esta visita.</span>
                 <span v-if="captureSummary.withoutReview"> {{ captureSummary.withoutReview }} puesto(s) sin revisión registrada.</span>
               </p>
               <table v-if="captureSummary.rows.length" class="report-document__table report-captures-table" data-testid="mip-captures-detail">
@@ -367,9 +377,9 @@ watch(() => [serviceId.value, publicToken.value], () => { void loadReport() }, {
               </table>
               <p v-else class="report-document__empty">No se registraron individuos capturados en los puestos revisados.</p>
               <div v-if="captureSummary.attention.length" class="report-captures-notes">
-                <h3>Observaciones, estados especiales y evidencias</h3>
+                <h3>{{ captureSummary.installed ? 'Instalaciones, observaciones y evidencias' : 'Observaciones, estados especiales y evidencias' }}</h3>
                 <div v-for="(point,index) in captureSummary.attention" :key="point.area + ':' + point.numero + ':' + index" class="report-point">
-                  <div class="report-point__head"><strong>Puesto {{ point.numero }} · {{ point.area }}</strong><span>Estado: {{ point.estado || 'Sin revisión' }}</span></div>
+                  <div class="report-point__head"><strong>Puesto {{ point.numero }} · {{ point.area }}</strong><span>{{ point.instalado ? 'Instalado' : 'Estado: ' + (point.estado || 'Sin revisión') }}</span></div>
                   <p class="report-point__notes">{{ point.tipo }} · {{ point.ubicacion || 'Sin ubicación indicada' }}<span v-if="point.observaciones"> · {{ point.observaciones }}</span></p>
                   <div v-if="point.foto" class="report-photo-row report-photo-row--wide">
                     <ReportEvidence :path="point.foto" :caption="'Revisión · Puesto ' + point.numero" :state="photoState(point.foto)" :url="urls[point.foto]" @open="openImage" @failed="imageError" />
@@ -385,16 +395,16 @@ watch(() => [serviceId.value, publicToken.value], () => { void loadReport() }, {
           <p v-if="!findings.length" class="report-document__empty">No había hallazgos pendientes ni se registraron hallazgos nuevos o cierres en esta visita.</p>
           <template v-else>
             <p class="report-document__section-intro">{{ unresolvedFindings }} hallazgo(s) pendiente(s) al finalizar esta visita. Se incluyen los identificados en servicios anteriores aunque no hayan tenido cambios.</p>
-            <article v-for="(finding,index) in findings" :key="finding.solicitudApertura + ':' + finding.area + ':' + index" class="report-finding">
+            <article v-for="(finding,index) in findings" :id="`finding-${index}`" :key="finding.solicitudApertura + ':' + finding.areaId + ':' + index" class="report-finding">
               <div class="report-finding__head">
                 <h3>{{ finding.area }} · Hallazgo {{ index+1 }}</h3>
                 <span class="report-finding__badge" :class="{'report-finding__badge--pending': finding.anterior && finding.estado !== 'CERRADO', 'report-finding__badge--closed':finding.estado === 'CERRADO'}">
-                  {{ finding.estado === 'CERRADO' ? 'Solucionado en esta visita' : finding.anterior ? 'Pendiente anterior' : 'Nuevo · Pendiente' }}
+                  {{ finding.estado === 'CERRADO' ? 'Resuelto en esta visita' : finding.estado === 'EN_PROCESO' ? 'En proceso' : finding.anterior ? 'Pendiente anterior' : 'Nuevo · Pendiente' }}
                 </span>
               </div>
               <p v-if="finding.criterioNombre" class="report-finding__meta">Criterio · {{ finding.criterioNombre }}</p>
               <p>{{ finding.descripcion }}</p>
-              <p><strong>Acción recomendada:</strong> {{ finding.recomendacion || '—' }}</p>
+              <p v-if="finding.recomendacion"><strong>Acción recomendada</strong> · {{ finding.recomendacion }}</p>
               <p class="report-finding__meta">Detectado el {{ bogotaDate(finding.fechaApertura) }} · {{ finding.solicitudApertura }}
                 <span v-if="finding.anterior && finding.estado !== 'CERRADO'"> · Presente en {{ finding.visitasDesdeApertura }} visita(s)</span>
               </p>
@@ -409,7 +419,7 @@ watch(() => [serviceId.value, publicToken.value], () => { void loadReport() }, {
               <div v-if="finding.seguimientos.length" class="report-finding__timeline">
                 <h4>Historial de seguimiento</h4>
                 <div v-for="(review,i) in finding.seguimientos" :id="`finding-${index}-visit-${i}`" :key="review.solicitud + ':' + i" class="report-finding__review">
-                  <div class="report-finding__review-head"><strong>{{ bogotaDate(review.fecha) }} · {{ review.solicitud }}</strong><span>{{ findingReviewLabel[review.resultado] }}</span></div>
+                  <div class="report-finding__review-head"><strong>{{ bogotaDate(review.fecha) }} · {{ review.solicitud }}</strong><span>{{ findingReviewLabel(review.resultado) }}</span></div>
                   <p v-if="review.observacion">{{ review.observacion }}</p>
                   <div v-if="review.fotos.length" class="report-photo-row">
                     <ReportEvidence v-for="(path,j) in findingPhotos(review.fotos, `finding-${index}-visit-${i}`)" :key="path" :path="path" :caption="'Seguimiento · ' + review.solicitud + ' · Foto ' + (j+1)" :state="photoState(path)" :url="urls[path]" @open="openImage" @failed="imageError" />
@@ -419,6 +429,13 @@ watch(() => [serviceId.value, publicToken.value], () => { void loadReport() }, {
               </div>
             </article>
           </template>
+        </section>
+
+        <section v-if="report.closureNotes?.length" class="report-document__section" aria-labelledby="report-closure-notes-title">
+          <header class="report-document__heading"><h2 id="report-closure-notes-title">Observaciones y recomendaciones</h2></header>
+          <ul class="report-closure-notes">
+            <li v-for="(note,index) in report.closureNotes" :key="index">{{ note }}</li>
+          </ul>
         </section>
 
         <section class="report-document__section" aria-labelledby="report-history-title">

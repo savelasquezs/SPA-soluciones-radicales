@@ -62,4 +62,11 @@ describe('site insights · real PostgreSQL queries', () => {
     const result = await db!.query("select has_table_privilege('authenticated','public.dispositivos','UPDATE') as point_write,has_table_privilege('authenticated','public.hallazgos','DELETE') as finding_delete")
     expect(result.rows[0]).toEqual({ point_write: false, finding_delete: false })
   })
+  it('orders legacy and natural monitoring numbers together, including points without a location', async () => {
+    await db!.query(`insert into public.dispositivos(sede_id,area_id,numero,tipo_dispositivo_codigo,ubicacion,estado_actual)
+      select $1,$2,value,$3,'','ACTIVO' from unnest(array['10','D-01','2']) value`, [ids.site, ids.area, trap])
+    const result = await listMonitoringPoints(db!,ids.site,{...query,active:'true'})
+    expect(result.items.map(point=>point.number)).toEqual(['D-01','2','10'])
+    expect(result.items.every(point=>point.location==='')).toBe(true)
+  })
 })

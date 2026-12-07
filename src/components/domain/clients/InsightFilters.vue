@@ -18,7 +18,7 @@ function update(key: keyof InsightFilters, value: string): void { emit('update:m
 
 <template>
   <div class="insight-filters" :class="`insight-filters--${mode}`">
-    <BaseInput v-if="mode !== 'reviews'" class="insight-filters__search" :name="`${uid}-search`" label="Buscar" type="search" :maxlength="200" :model-value="modelValue.search" :placeholder="mode === 'points' ? 'Número, ubicación o trampa' : 'Descripción o responsable'" @update:model-value="update('search', $event)" />
+    <BaseInput v-if="mode !== 'reviews'" class="insight-filters__search" :name="`${uid}-search`" label="Buscar" type="search" :maxlength="200" :model-value="modelValue.search" :placeholder="mode === 'points' ? 'Número, ubicación o trampa' : 'Descripción, criterio o responsable'" @update:model-value="update('search', $event)" />
     <BaseButton v-if="mode !== 'reviews'" class="insight-filters__toggle" size="compact" variant="secondary" :aria-expanded="expanded" :aria-controls="`${uid}-filters`" @click="expanded = !expanded"><SlidersHorizontal :size="16" />Filtros{{ filterCount ? ` (${filterCount})` : '' }}</BaseButton>
     <div :id="`${uid}-filters`" class="insight-filters__advanced" :class="{ 'insight-filters__advanced--expanded': expanded || mode === 'reviews' }">
       <BaseSelect v-if="mode !== 'reviews'" :name="`${uid}-area`" label="Área" :model-value="modelValue.area" @update:model-value="update('area', $event)"><option value="">Todas las áreas</option><option v-for="area in areas" :key="area.value" :value="area.value">{{ area.label }}</option></BaseSelect>

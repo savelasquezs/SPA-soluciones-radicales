@@ -2,7 +2,6 @@
 import { computed, ref, watch } from 'vue'
 import { ChevronDown } from 'lucide-vue-next'
 import BaseButton from '@/components/base/BaseButton.vue'
-import BaseInput from '@/components/base/BaseInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTextarea from '@/components/base/BaseTextarea.vue'
 import StatusBadge from '@/components/base/StatusBadge.vue'
@@ -29,7 +28,6 @@ const emit = defineEmits<{
 
 const state = ref<DeviceState>(props.device.revision?.estadoObservado ?? props.device.estadoAnterior)
 const quantities = ref<Record<string, string>>({})
-const activePestCode = ref('')
 const consumption = ref('')
 const chemical = ref('')
 const antidote = ref('')
@@ -37,10 +35,10 @@ const observations = ref('')
 const photo = ref<File | null>(null)
 const captureError = ref('')
 const photoError = ref('')
+const canExpand = computed(() => !props.device.creadoDuranteServicio || Boolean(props.device.revision || props.mutation))
 const disabled = computed(() => !props.editable || props.syncing || props.creationMutation?.status === 'CONFLICT' || props.mutation?.status === 'CONFLICT' || props.mutation?.status === 'SENDING')
 const photoRequired = computed(() => technicianDevicePhotoRequired(props.device.estadoAnterior, state.value))
 const hasStoredPhoto = computed(() => Boolean(props.device.revision?.fotoStoragePath || props.device.revision?.fotoLocalId))
-const activePest = computed(() => props.device.plagas.find(pest => pest.codigo === activePestCode.value) ?? null)
 
 watch(() => props.device.id, reset, { immediate: true })
 watch(() => props.device.revision, () => { if (!props.mutation) reset() })
@@ -52,7 +50,6 @@ function reset(): void {
     pest.codigo,
     review?.capturas.find(capture => capture.plagaCodigo === pest.codigo)?.cantidad.toString() ?? '',
   ]))
-  activePestCode.value = review?.capturas[0]?.plagaCodigo ?? ''
   // Campos legacy: se preservan para no borrar historia, pero ya no se capturan como texto libre.
   consumption.value = review?.consumo ?? ''
   chemical.value = review?.productoQuimico ?? ''
@@ -61,11 +58,6 @@ function reset(): void {
   photo.value = null
   captureError.value = ''
   photoError.value = ''
-}
-
-function captureQuantity(code: string): number {
-  const quantity = Number(quantities.value[code] ?? '')
-  return Number.isFinite(quantity) && quantity > 0 ? quantity : 0
 }
 
 function input(): TechnicianDeviceReviewInput {
@@ -95,19 +87,8 @@ function changeState(value: string): void {
   changed()
 }
 
-function selectPest(code: string): void {
-  if (disabled.value) return
-  activePestCode.value = code
-}
-
 function changeQuantity(code: string, value: string): void {
-  quantities.value = { ...quantities.value, [code]: value }
-  changed()
-}
-
-function clearPest(code: string): void {
-  quantities.value = { ...quantities.value, [code]: '' }
-  if (activePestCode.value === code) activePestCode.value = ''
+  quantities.value[code] = value
   changed()
 }
 
@@ -135,19 +116,22 @@ function save(): void {
 
 <template>
   <article class="device-card">
-    <button class="device-summary" type="button" :aria-expanded="expanded" :aria-controls="`device-review-${device.id}`" @click="emit('toggle')">
+    <component :is="canExpand ? 'button' : 'div'" class="device-summary" :type="canExpand ? 'button' : undefined"
+      :aria-expanded="canExpand ? expanded : undefined" :aria-controls="canExpand ? `device-review-${device.id}` : undefined"
+      @click="canExpand && emit('toggle')">
       <span class="device-summary__copy">
-        <strong>Puesto {{ device.numero }}</strong>
-        <small>{{ device.ubicacion }}<template v-if="device.tipoNombre"> · {{ device.tipoNombre }}</template></small>
+        <strong>{{ device.numero ? `Puesto ${device.numero}` : 'Puesto nuevo' }}</strong>
+        <small v-if="device.ubicacion || device.tipoNombre">{{ [device.ubicacion, device.tipoNombre].filter(Boolean).join(' · ') }}</small>
       </span>
       <StatusBadge v-if="creationMutation?.status === 'CONFLICT'" tone="warning">Alta en conflicto</StatusBadge>
       <StatusBadge v-else-if="creationMutation" tone="warning">{{ creationMutation.status === 'SENDING' ? 'Creando' : 'Creación local' }}</StatusBadge>
       <StatusBadge v-else-if="mutation?.status === 'CONFLICT'" tone="warning">Conflicto</StatusBadge>
       <StatusBadge v-else-if="mutation" tone="warning">{{ mutation.status === 'SENDING' ? (syncing ? 'Sincronizando' : 'Reintento pendiente') : 'Guardado local' }}</StatusBadge>
+      <StatusBadge v-else-if="!canExpand" tone="success">Instalado</StatusBadge>
       <StatusBadge v-else :tone="device.revisado ? 'success' : 'neutral'">{{ device.revisado ? 'Revisado' : 'Pendiente' }}</StatusBadge>
-      <ChevronDown :size="18" aria-hidden="true" :class="{ 'device-summary__chevron--open': expanded }" />
-    </button>
-    <div v-if="expanded" :id="`device-review-${device.id}`" class="device-form">
+      <ChevronDown v-if="canExpand" :size="18" aria-hidden="true" :class="{ 'device-summary__chevron--open': expanded }" />
+    </component>
+    <div v-if="expanded && canExpand" :id="`device-review-${device.id}`" class="device-form">
       <p class="device-context"><span v-if="device.creadoDuranteServicio">Creado en este servicio · </span>{{ device.clasificacion === 'VOLADORES' ? 'Voladores' : 'Rastreros' }}</p>
       <section class="monitoring-block" :aria-labelledby="`trap-title-${device.id}`">
         <header><div><h4 :id="`trap-title-${device.id}`">Trampa</h4><p>{{ device.tipoNombre }}</p></div></header>
@@ -157,15 +141,26 @@ function save(): void {
           <option value="FUERA_DE_USO">Fuera de uso</option>
         </BaseSelect>
         <div v-if="device.plagas.length" class="pest-captures">
-          <div class="pest-captures__heading"><strong>Plagas evidenciadas</strong><span>Sin seleccionar = no se evidencia</span></div>
-          <div class="pest-chips" role="group" aria-label="Plagas evidenciadas">
-            <button v-for="pest in device.plagas" :key="pest.codigo" type="button" class="pest-chip" :class="{ 'pest-chip--active': captureQuantity(pest.codigo) > 0, 'pest-chip--editing': activePestCode === pest.codigo }" :aria-pressed="captureQuantity(pest.codigo) > 0" :disabled="disabled" @click="selectPest(pest.codigo)">
-              <span>{{ pest.nombre }}</span><strong v-if="captureQuantity(pest.codigo) > 0">{{ captureQuantity(pest.codigo) }}</strong>
-            </button>
+          <div class="pest-captures__heading">
+            <strong :id="`pest-captures-${device.id}`">Plagas evidenciadas</strong>
+            <span :id="`pest-hint-${device.id}`">Vacío o 0 = sin captura</span>
           </div>
-          <div v-if="activePest" class="pest-editor">
-            <BaseInput :model-value="quantities[activePest.codigo] ?? ''" :name="`device-${device.id}-pest-${activePest.codigo}`" :label="`Cantidad · ${activePest.nombre}`" type="number" min="0" max="1000000" step="1" :disabled="disabled" @update:model-value="changeQuantity(activePest.codigo, $event)" />
-            <BaseButton size="compact" variant="ghost" :disabled="disabled" @click="clearPest(activePest.codigo)">No se evidencia</BaseButton>
+          <div class="pest-fields" role="group" :aria-labelledby="`pest-captures-${device.id}`" :aria-describedby="`pest-hint-${device.id}`">
+            <label v-for="pest in device.plagas" :key="pest.codigo" class="pest-field" :class="{ 'pest-field--filled': quantities[pest.codigo] }">
+              <input
+                :name="`device-${device.id}-pest-${pest.codigo}`"
+                :aria-label="`Cantidad · ${pest.nombre}`"
+                :value="quantities[pest.codigo] ?? ''"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                max="1000000"
+                step="1"
+                :disabled="disabled"
+                @input="changeQuantity(pest.codigo, ($event.target as HTMLInputElement).value)"
+              />
+              <span class="pest-field__name">{{ pest.nombre }}</span>
+            </label>
           </div>
           <p v-if="captureError" class="field-error" role="alert">{{ captureError }}</p>
         </div>
@@ -196,6 +191,7 @@ function save(): void {
 <style scoped>
 .device-card { overflow:hidden; border:1px solid var(--border); border-radius:var(--radius); }
 .device-summary { display:grid; min-height:58px; width:100%; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:0.65rem; border:0; background:var(--surface); padding:0.75rem; color:var(--text); text-align:left; cursor:pointer; }
+.device-summary:not(button) { grid-template-columns:minmax(0,1fr) auto; cursor:default; }
 .device-summary__copy { display:grid; min-width:0; gap:0.15rem; overflow-wrap:anywhere; }
 .device-summary small, .device-context, .device-empty, .block-heading p, .monitoring-block header p, .pest-captures__heading span, .stored-evidence { color:var(--text-secondary); }
 .device-summary__chevron--open { transform:rotate(180deg); }
@@ -207,15 +203,47 @@ function save(): void {
 .monitoring-block h4 { font-size:0.9375rem; }
 .monitoring-block header p, .block-heading p, .pest-captures__heading span { margin-top:0.1rem; font-size:0.78rem; }
 .pest-captures { display:grid; gap:0.65rem; }
-.pest-captures__heading { align-items:end; }
-.pest-chips { display:flex; flex-wrap:wrap; gap:0.45rem; }
-.pest-chip { display:inline-flex; min-height:44px; align-items:center; gap:0.45rem; border:1px solid var(--control-border); border-radius:999px; background:var(--surface); padding:0.45rem 0.75rem; color:var(--text); font:inherit; cursor:pointer; }
-.pest-chip:hover:not(:disabled), .pest-chip:focus-visible { border-color:var(--border-strong); background:var(--hover); }
-.pest-chip--active { border-color:var(--accent); background:var(--accent-subtle); }
-.pest-chip--editing { border-color:var(--accent); }
-.pest-chip strong { display:grid; min-width:1.55rem; height:1.55rem; place-items:center; border-radius:999px; background:var(--surface-raised); font-size:0.78rem; }
-.pest-editor { display:grid; gap:0.45rem; border-radius:var(--radius-sm); background:var(--hover); padding:0.65rem; }
-.pest-editor :deep(.base-button) { justify-self:start; }
+.pest-captures__heading { flex-wrap:wrap; align-items:baseline; gap:0.15rem 0.75rem; }
+.pest-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,6.25rem),1fr)); gap:0.45rem; }
+.pest-field { position:relative; min-width:0; }
+.pest-field input {
+  width:100%;
+  min-height:46px;
+  appearance:textfield;
+  border:1px solid var(--control-border);
+  border-radius:var(--radius-sm);
+  background:var(--surface);
+  padding:1.1rem 0.5rem 0.2rem;
+  color:var(--text);
+  font-size:1rem;
+  font-weight:650;
+  line-height:1.25;
+}
+.pest-field input::-webkit-inner-spin-button, .pest-field input::-webkit-outer-spin-button { appearance:none; margin:0; }
+.pest-field input:focus { border-color:var(--accent); }
+.pest-field input:disabled { background:var(--surface-hover); color:var(--text-muted); }
+.pest-field__name {
+  position:absolute;
+  inset-inline:0.55rem;
+  top:50%;
+  transform:translateY(-50%);
+  overflow-wrap:anywhere;
+  color:var(--text);
+  font-size:0.9375rem;
+  font-weight:650;
+  line-height:1.1;
+  pointer-events:none;
+}
+.pest-field:is(:focus-within,.pest-field--filled) .pest-field__name {
+  top:0.35rem;
+  transform:none;
+  overflow:hidden;
+  color:var(--text-secondary);
+  font-size:0.6875rem;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.pest-field input:disabled + .pest-field__name { color:var(--text-muted); }
 .field-error { margin:0; color:var(--danger); font-size:0.8rem; }
 .stored-evidence { font-size:0.78rem; }
 .device-notes { border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); padding:0.2rem 0.75rem 0.75rem; }
@@ -223,6 +251,5 @@ function save(): void {
 .device-notes summary span { color:var(--text-secondary); font-size:0.75rem; font-weight:400; }
 .device-conflict { display:grid; gap:0.65rem; border-radius:var(--radius); background:var(--warning-subtle); padding:0.75rem; color:var(--warning); }
 .device-actions { display:flex; flex-wrap:wrap; gap:0.55rem; }
-@media (min-width:760px) { .pest-editor { grid-template-columns:minmax(0,1fr) auto; align-items:end; } }
-@media (max-width:520px) { .device-summary { grid-template-columns:minmax(0,1fr) auto; } .device-summary :deep(.status-badge) { grid-column:1; justify-self:start; } .device-summary > svg { grid-column:2; grid-row:1; } .device-actions { display:grid; grid-template-columns:1fr; } .pest-chip { flex:1 1 auto; justify-content:center; } }
+@media (max-width:520px) { .device-summary { grid-template-columns:minmax(0,1fr) auto; } .device-summary :deep(.status-badge) { grid-column:1; justify-self:start; } .device-summary > svg { grid-column:2; grid-row:1; } .device-actions { display:grid; grid-template-columns:1fr; } }
 </style>

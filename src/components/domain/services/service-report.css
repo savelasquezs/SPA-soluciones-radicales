@@ -77,6 +77,8 @@
 .report-document dt{font-size:.7rem;color:var(--report-muted);font-weight:500}
 .report-document dd{margin:.15rem 0 0;font-weight:600;font-size:.84rem}
 .report-document__section{padding-top:1.75rem}
+.report-closure-notes{margin:.65rem 0 0;padding-inline-start:1.25rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.report-closure-notes li{margin-block:.4rem}
 .report-document__heading{display:flex;align-items:center;gap:.6rem;border-bottom:1px solid var(--report-border);padding-bottom:.5rem;margin-bottom:1rem}
 .report-document__number{font-size:.78rem;font-weight:700;color:var(--report-accent);font-variant-numeric:tabular-nums}
 .report-document h2{font-size:1rem;font-weight:700;letter-spacing:-.01em}
