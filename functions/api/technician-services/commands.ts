@@ -172,10 +172,12 @@ export async function createTechnicianSiteArea(
     select id from public.criterios_mip
     where activo and (not solo_area_externa or $1::boolean)
     order by id for share`, [input.esExterna])).rows.map(item => item.id)
-  if (!applicable.length || applicable.length !== criteria.length ||
-    criteria.some(item => !applicable.includes(item.criterioId))) {
+  if (!applicable.length) throw new ApiError(422, 'No hay criterios MIP configurados para este tipo de Área.', 'AREA_CRITERIA_UNAVAILABLE')
+  if (criteria.length && (applicable.length !== criteria.length ||
+    criteria.some(item => !applicable.includes(item.criterioId)))) {
     throw new ApiError(409, 'Los criterios MIP cambiaron. Actualiza el servicio antes de registrar esta Área.', 'AREA_CRITERIA_CONFLICT')
   }
+  const evaluations = criteria.length ? criteria : applicable.map(criterioId => ({ id: crypto.randomUUID(), criterioId }))
   const count = (await client.query<{ total: number }>(
     'select count(*)::integer as total from public.servicio_areas where servicio_id=$1', [serviceId],
   )).rows[0]?.total ?? 0
@@ -193,13 +195,14 @@ export async function createTechnicianSiteArea(
     select requested.id,$1,$2,$3,c.id,c.nombre,c.solo_area_externa
     from unnest($4::uuid[],$5::uuid[]) as requested(id,criterio_id)
     join public.criterios_mip c on c.id=requested.criterio_id`,
-  [serviceId, serviceAreaId, areaId, criteria.map(item => item.id), criteria.map(item => item.criterioId)])
-  if (inserted.rowCount !== criteria.length) throw new ApiError(409, 'Los criterios MIP cambiaron. Actualiza el servicio.', 'AREA_CRITERIA_CONFLICT')
+  [serviceId, serviceAreaId, areaId, evaluations.map(item => item.id), evaluations.map(item => item.criterioId)])
+  if (inserted.rowCount !== evaluations.length) throw new ApiError(409, 'Los criterios MIP cambiaron. Actualiza el servicio.', 'AREA_CRITERIA_CONFLICT')
   await audit(client, userId, 'SEDE_AREA_CREADA_POR_TECNICO', serviceId,
     { siteId: site.siteId, areaId, serviceAreaId, nombre, esExterna: input.esExterna })
-  const area = (await getTechnicianPackage(client, userId, serviceId)).areas.find(item => item.id === serviceAreaId)
+  const { areas, areaCriteriaCatalog } = await getTechnicianPackage(client, userId, serviceId)
+  const area = areas.find(item => item.id === serviceAreaId)
   if (!area) throw new ApiError(500, 'No fue posible recuperar el Área creada.', 'UNEXPECTED')
-  return { area }
+  return { area, areaCriteriaCatalog }
 }
 
 export async function saveTechnicianAreaOrder(

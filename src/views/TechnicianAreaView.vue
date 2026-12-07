@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { ArrowLeft, ArrowRight, CheckCheck, CheckCircle2, ChevronDown, ListChecks, ListOrdered, Plus, Wrench } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, CheckCheck, CheckCircle2, ChevronDown, Clock3, ListChecks, ListOrdered, Plus, Wrench } from 'lucide-vue-next'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseDialog from '@/components/base/BaseDialog.vue'
@@ -62,6 +62,7 @@ const activeTab = computed<AreaTab>(() => {
   return value === 'POINTS' ? value : 'CRITERIA'
 })
 const pendingCriteria = computed(() => currentArea.value?.criterios.filter(item => !item.evaluacion).length ?? 0)
+const waitingForCriteria = computed(() => Boolean(currentArea.value?.creacionPendiente && !currentArea.value.criterios.length))
 const showBulkAction = computed(() => canEditRoute.value && !currentArea.value?.sinAcceso
   && activeTab.value === 'CRITERIA' && pendingCriteria.value > 0)
 const pendingPoints = computed(() => currentArea.value?.dispositivos.filter(item => !item.revisado).length ?? 0)
@@ -614,7 +615,7 @@ async function retryDevice(serviceDeviceId: string): Promise<void> {
 
         <nav v-if="!currentArea.sinAcceso" class="area-tabs" aria-label="Contenido del Área">
           <button type="button" :class="{ 'area-tabs__active': activeTab === 'CRITERIA' }" :aria-current="activeTab === 'CRITERIA' ? 'page' : undefined" @click="selectTab('CRITERIA')">
-            <ListChecks :size="18" aria-hidden="true" /><span>Criterios</span><strong v-if="pendingCriteria + pendingFindings">{{ pendingCriteria + pendingFindings }}</strong><CheckCircle2 v-else :size="16" aria-label="Completo" />
+            <ListChecks :size="18" aria-hidden="true" /><span>Criterios</span><Clock3 v-if="waitingForCriteria" :size="16" aria-label="Pendiente de sincronizar" /><strong v-else-if="pendingCriteria + pendingFindings">{{ pendingCriteria + pendingFindings }}</strong><CheckCircle2 v-else :size="16" aria-label="Completo" />
           </button>
           <button type="button" :class="{ 'area-tabs__active': activeTab === 'POINTS' }" :aria-current="activeTab === 'POINTS' ? 'page' : undefined" @click="selectTab('POINTS')">
             <Wrench :size="18" aria-hidden="true" /><span>Puestos</span><strong v-if="pendingPoints">{{ pendingPoints }}</strong><CheckCircle2 v-else :size="16" aria-label="Completo" />
@@ -650,7 +651,7 @@ async function retryDevice(serviceDeviceId: string): Promise<void> {
       <p v-if="bulkMessage && activeTab === 'CRITERIA'" class="area-inline-feedback" role="status">{{ bulkMessage }}</p>
 
       <section v-show="!currentArea.sinAcceso && activeTab === 'CRITERIA'" class="workspace-panel" aria-labelledby="criteria-title">
-        <header class="workspace-panel__actions"><div><h2 id="criteria-title">Criterios</h2><p>{{ currentArea.criterios.length - pendingCriteria }} de {{ currentArea.criterios.length }} completados</p></div>
+        <header class="workspace-panel__actions"><div><h2 id="criteria-title">Criterios</h2><p v-if="waitingForCriteria">Los criterios se cargarán al sincronizar.</p><p v-else>{{ currentArea.criterios.length - pendingCriteria }} de {{ currentArea.criterios.length }} completados</p></div>
         </header>
         <div class="criteria-list"><div v-for="criterion in currentArea.criterios" :id="`area-item-${criterion.id}`" :key="criterion.id">
           <TechnicianCriterionEditor :service-id="serviceId" :actor-id="currentCache?.actorId" :draft-files="drafts[criterion.id]?.files" :draft-paths="drafts[criterion.id]?.retainedPaths" :protected-paths="protectedPhotoPaths" :criterion="criterion" :mutation="criterionMutation(criterion.id)" :draft-text="drafts[criterion.id]?.observation" :validation-error="activeIssue?.id === criterion.id ? activeIssue.message : ''" :editable="canEditRoute" :syncing="syncing" @draft="(evaluation, observation, files, retainedPaths) => trackCriterionDraft(criterion.id, evaluation, observation, files, retainedPaths)" @save="(evaluation, observation, files, retainedPaths, done) => saveCriterion(criterion.id, evaluation, observation, files, retainedPaths).then(done)" @use-remote="useRemoteCriterion(criterion.id)" @retry="retryCriterion(criterion.id)">

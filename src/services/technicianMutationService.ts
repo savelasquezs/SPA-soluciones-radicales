@@ -51,7 +51,7 @@ function validMutation(value: unknown, actorId?: string, serviceId?: string): va
     && record.nombre.trim().length > 0 && record.nombre.length <= 150
     && typeof record.esExterna === 'boolean'
     && Array.isArray(record.criteria)
-    && record.criteria.length > 0 && record.criteria.length <= 500
+    && record.criteria.length <= 500
     && new Set(record.criteria.map(item => item.id)).size === record.criteria.length
     && new Set(record.criteria.map(item => item.criterioId)).size === record.criteria.length
     && record.criteria.every(item => isServiceId(item.id) && isServiceId(item.criterioId))

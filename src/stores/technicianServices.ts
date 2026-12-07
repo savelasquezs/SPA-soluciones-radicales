@@ -279,7 +279,7 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
     return value
   }
 
-  async function persistSiteAreaCreation(serviceId: string, definitive: TechnicianArea): Promise<void> {
+  async function persistSiteAreaCreation(serviceId: string, definitive: TechnicianArea, areaCriteriaCatalog?: TechnicianServicePackage['areaCriteriaCatalog']): Promise<void> {
     const cache = caches.value[serviceId]
     if (!cache) throw new Error('Prepara el servicio antes de registrar Áreas.')
     const local = cache.package.areas.find(item => item.id === definitive.id)
@@ -292,13 +292,13 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
         observacion: pending.observacion, evidenciasStoragePaths: pending.evidenciasStoragePaths,
         evidenciasLocalIds: pending.evidenciasLocalIds } : criterion
     })
-    const saved = { ...definitive, criterios: criteria,
+    const saved = { ...definitive, criterios: criteria, dispositivos: local?.dispositivos ?? definitive.dispositivos,
       posicionRecorrido: local && pendingOrder ? local.posicionRecorrido : definitive.posicionRecorrido,
       creacionPendiente: false }
     const areas = local
       ? cache.package.areas.map(item => item.id === saved.id ? saved : item)
       : [...cache.package.areas, saved]
-    await persistPackage({ ...cache.package, areas })
+    await persistPackage({ ...cache.package, areas, areaCriteriaCatalog: areaCriteriaCatalog ?? cache.package.areaCriteriaCatalog })
   }
 
   async function persistAreaOrder(serviceId: string, areaIds: string[], result?: TechnicianAreaOrderResult): Promise<void> {
@@ -595,9 +595,9 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
             const result = await createTechnicianSiteArea(serviceId, sending.requestId, sending.deviceId,
               sending.lockToken, sending.areaId, sending.serviceAreaId,
               { nombre: sending.nombre, esExterna: sending.esExterna }, sending.criteria)
+            await persistSiteAreaCreation(serviceId, result.area, result.areaCriteriaCatalog)
             await deleteTechnicianMutation(sending)
             await reloadMutations(serviceId)
-            await persistSiteAreaCreation(serviceId, result.area)
           } else if (sending.kind === 'AREA_ORDER') {
             const result = await saveTechnicianAreaOrder(serviceId, sending.requestId, sending.deviceId, sending.lockToken, sending.areaIds, sending.versions)
             await deleteTechnicianMutation(sending)
@@ -886,10 +886,9 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
       throw new Error('Esta Área ya está en el recorrido. Selecciónala para continuar.')
     }
     if (cache.package.areas.length >= 500) throw new Error('Este servicio alcanzó el máximo de Áreas.')
-    const catalog = cache.package.areaCriteriaCatalog
-    if (!catalog?.length) throw new Error('Actualiza el servicio con conexión para obtener los criterios MIP antes de crear un Área.')
-    const applicable = catalog.filter(criterion => !criterion.soloAreaExterna || input.esExterna)
-    if (!applicable.length) throw new Error('No hay criterios MIP para esta Área.')
+    const applicable = cache.package.areaCriteriaCatalog?.filter(criterion => !criterion.soloAreaExterna || input.esExterna)
+    if (applicable?.length === 0) throw new Error('No hay criterios MIP configurados para este tipo de Área.')
+    const provisionalCriteria = applicable ?? []
     const now = new Date().toISOString()
     const operation: TechnicianSiteAreaCreationMutation = {
       schemaVersion: 1,
@@ -903,7 +902,7 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
       serviceAreaId: crypto.randomUUID(),
       nombre,
       esExterna: input.esExterna,
-      criteria: applicable.map(item => ({ id: crypto.randomUUID(), criterioId: item.id })),
+      criteria: provisionalCriteria.map(item => ({ id: crypto.randomUUID(), criterioId: item.id })),
       status: 'PENDING',
       createdAt: now,
       updatedAt: now,
@@ -923,7 +922,7 @@ export const useTechnicianServicesStore = defineStore('technician-services', () 
       sinAccesoFotoStoragePath: null,
       sinAccesoEvidenciasStoragePaths: [],
       version: 1,
-      criterios: applicable.map((item, index) => ({
+      criterios: provisionalCriteria.map((item, index) => ({
         id: operation.criteria[index]!.id, criterioId: item.id, nombre: item.nombre,
         soloAreaExterna: item.soloAreaExterna, evaluacion: null, observacion: null,
         evidenciasStoragePaths: [], version: 1,

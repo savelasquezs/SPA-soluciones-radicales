@@ -214,6 +214,7 @@ export interface TechnicianSiteAreaCreationInput {
 
 export interface TechnicianSiteAreaCreationResult {
   area: TechnicianArea
+  areaCriteriaCatalog?: TechnicianAreaCriterionTemplate[]
 }
 
 export interface TechnicianVehicle {
@@ -315,6 +316,7 @@ export interface TechnicianSiteAreaCreationMutation extends TechnicianMutationBa
   areaId: string
   /** Snapshot identity only for recording this visit's evidence. */
   serviceAreaId: string
+  /** Empty when an older package leaves criterion assignment to the server. */
   criteria: Array<{ id: string; criterioId: string }>
 }
 

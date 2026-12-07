@@ -104,6 +104,7 @@ async function setup(page: Page, withPriorFinding = false, failFirstPackage: boo
   const orders: Array<Record<string, unknown>> = []
   const evaluations: Array<Record<string, unknown>> = []
   const deviceCreations: Array<Record<string, unknown>> = []
+  const areaCreations: Array<{ criteria: Array<{ id: string; criterioId: string }> }> = []
   const closures: Array<{ closureNotes?: string[] }> = []
   const reportSends: Array<Record<string, unknown>> = []
   const vehicleCreations: Array<Record<string, unknown>> = []
@@ -187,6 +188,26 @@ async function setup(page: Page, withPriorFinding = false, failFirstPackage: boo
       await json(route, { attendedVehicleIds: body.selectedIds })
       return
     }
+    if (path === `/api/technician/services/${ids.service}/areas` && request.method() === 'POST') {
+      const body = request.postDataJSON() as { serviceAreaId: string; areaId: string; nombre: string; esExterna: boolean;
+        criteria: Array<{ id: string; criterioId: string }> }
+      areaCreations.push(body)
+      const areaCriteriaCatalog = [
+        { id: ids.criterion, nombre: 'Mantenimiento higiénico', soloAreaExterna: false },
+        { id: uid(71), nombre: 'Mantenimiento de zonas verdes', soloAreaExterna: true },
+      ]
+      const area: TechnicianServicePackage['areas'][number] = {
+        id: body.serviceAreaId, areaId: body.areaId, nombre: body.nombre, esExterna: body.esExterna,
+        posicionInicial: current.areas.length, posicionRecorrido: current.areas.length, version: 1,
+        sinAcceso: false, sinAccesoDescripcion: null, sinAccesoFotoStoragePath: null, dispositivos: [], hallazgos: [],
+        criterios: areaCriteriaCatalog.filter(item => !item.soloAreaExterna || body.esExterna)
+          .map(item => ({ ...item, criterioId: item.id, id: body.criteria.find(criterion => criterion.criterioId === item.id)?.id ?? crypto.randomUUID(),
+            evaluacion: null, observacion: null, evidenciasStoragePaths: [], version: 1 })),
+      }
+      current = { ...current, areaCriteriaCatalog, areas: [...current.areas, area] }
+      await json(route, { area, areaCriteriaCatalog })
+      return
+    }
     if (path === `/api/technician/services/${ids.service}/areas/order`) {
       const body = request.postDataJSON() as { areaIds: string[] }
       orders.push(request.postDataJSON() as Record<string, unknown>)
@@ -234,7 +255,7 @@ async function setup(page: Page, withPriorFinding = false, failFirstPackage: boo
     }
     await json(route, { error: `Unexpected technician endpoint: ${path}` }, 404)
   })
-  return { starts, orders, evaluations, deviceCreations, reportSends, vehicleCreations, vehicleSelections, closures,
+  return { starts, orders, evaluations, deviceCreations, areaCreations, reportSends, vehicleCreations, vehicleSelections, closures,
     get packageReads() { return packageReads } }
 }
 
@@ -381,6 +402,38 @@ test('automatic preparation recovers a transient read failure without starting a
   expect(api.packageReads).toBe(2)
   await expect(page.getByRole('button', { name: 'Reintentar descarga' })).toHaveCount(0)
   expect(api.starts).toHaveLength(0)
+})
+
+test('a new area can be saved offline with an older package and receives criteria when it syncs', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const api = await setup(page)
+  await page.goto(`/servicios/${ids.service}/trabajo`)
+  await page.getByRole('button', { name: 'Iniciar servicio' }).click()
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false })
+    window.dispatchEvent(new Event('offline'))
+  })
+  await page.getByRole('button', { name: /^Cambiar área/ }).click()
+  await page.getByRole('dialog', { name: 'Cambiar de área' }).getByRole('button', { name: 'Nueva Área' }).click()
+  const createArea = page.getByRole('dialog', { name: 'Nueva Área de la Sede' })
+  await createArea.getByLabel('Nombre del Área').fill('Patio nuevo')
+  await createArea.getByLabel('Zona exterior o perimetral').check()
+  await createArea.getByRole('button', { name: 'Crear Área' }).click()
+  await expect(page.getByRole('button', { name: 'Cambiar área: Patio nuevo' })).toBeVisible()
+  await expect(page.getByText('Los criterios se cargarán al sincronizar.')).toBeVisible()
+  await page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }))
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Cambiar área: Patio nuevo' })).toBeVisible()
+  await expect(page.getByText('Los criterios se cargarán al sincronizar.')).toBeVisible()
+  expect(api.areaCreations).toHaveLength(0)
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true })
+    window.dispatchEvent(new Event('online'))
+  })
+  await expect(page.getByRole('heading', { name: 'Mantenimiento de zonas verdes', level: 3 })).toBeVisible()
+  await expect(page.getByText('Los criterios se cargarán al sincronizar.')).toHaveCount(0)
+  expect(api.areaCreations).toHaveLength(1)
+  expect(api.areaCreations[0]?.criteria).toEqual([])
 })
 
 test('an offline route order survives reload and stays queued on the same phone', async ({ page }) => {
