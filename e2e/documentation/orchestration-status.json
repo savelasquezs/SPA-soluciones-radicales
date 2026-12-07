@@ -479,7 +479,7 @@
       "id": "servicios-proximos-confirmar-v1",
       "title": "Próximos por confirmar",
       "scope": "Periodicidad, seguimiento, contacto y agendamiento",
-      "status": "recording",
+      "status": "candidate_validated",
       "branch": "video/servicios-proximos-confirmar-v1",
       "commit": "ec85fe44f78055fab96dd0d3678ffdb3e5fdb516",
       "runId": 47829985874,
@@ -493,14 +493,36 @@
           "Playwright pasó con contacto, correo previsualizado y confirmación de visita"
         ],
         "limitations": "No se abre WhatsApp ni se envía correo o Calendar."
-      }
+      },
+      "artifactId": 16064537152,
+      "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47829985874/artifacts/16064537152",
+      "artifactSha256": "3414b7e44b52b98c76b036796547de8499ac1ada10fc87556915d3f54169f7e9",
+      "expiresAt": "2027-01-06T13:30:31Z",
+      "durationSeconds": 75.366667,
+      "resolution": "1920x1080",
+      "codecs": "H.264 + AAC",
+      "note": "GitHub Actions y FFprobe validaron el MP4. ZIP cotejado por SHA-256. El indicador de desarrollo de Vue está oculto solo en la captura.",
+      "editorialReview": "pending"
     },
     {
       "order": 10,
       "id": "sedes-seguimiento-v1",
       "title": "Seguimiento de sedes",
       "scope": "Consulta de puestos, hallazgos, evidencias e históricos",
-      "status": "pending"
+      "status": "recording",
+      "branch": "video/sedes-seguimiento-v1",
+      "commit": "ac91c68fd80320a0b70a4aaf8e5e1482c575889b",
+      "runId": 47831375822,
+      "runUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47831375822",
+      "audit": {
+        "base": "1633280e484bf22023ab662d7f37691e3e986f6f",
+        "evidence": [
+          "docs/product/site-monitoring.md",
+          "src/views/SiteDetailView.vue",
+          "e2e/site-insights.spec.ts",
+          "Playwright pasó la consulta de puesto, fotos, hallazgo e historial"
+        ]
+      }
     },
     {
       "order": 11,
