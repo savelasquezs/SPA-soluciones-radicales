@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "policy": "Secuencial. Solo datos ficticios. Candidato técnico validado no equivale a aprobación editorial. Si el módulo no está completo, registrar evidencia y pendientes y pasar al siguiente. No publicar ni hacer merge sin aprobación explícita. No Codex.",
+  "jobs": [
+    {
+      "order": 1,
+      "id": "inicio-primeros-pasos-v1",
+      "title": "Primeros pasos",
+      "scope": "Acceso, roles, navegación, perfil, apariencia y resúmenes",
+      "status": "recording",
+      "branch": "video/inicio-primeros-pasos-v1",
+      "commit": "6adf1e50c33afa9b630646e112869e4e3079d77b",
+      "runId": 47796895925
+    },
+    {
+      "order": 2,
+      "id": "administracion-usuarios-v1",
+      "title": "Gestión de usuarios",
+      "scope": "Alta, edición, roles, permisos, credencial técnica, desactivación",
+      "status": "pending"
+    },
+    {
+      "order": 3,
+      "id": "mip-metodos-aplicacion-v1",
+      "title": "Métodos de aplicación",
+      "scope": "Crear, editar, desactivar, reactivar y asociar a productos",
+      "status": "pending"
+    },
+    {
+      "order": 4,
+      "id": "areas-plantillas-v1",
+      "title": "Áreas y plantillas",
+      "scope": "CRUD de áreas, plantillas globales y privadas, aplicación a sedes",
+      "status": "pending"
+    },
+    {
+      "order": 5,
+      "id": "clientes-gestion-vehiculos-v1",
+      "title": "Gestión de vehículos",
+      "scope": "Registro, edición, estados, certificados históricos",
+      "status": "pending"
+    },
+    {
+      "order": 6,
+      "id": "integraciones-google-v1",
+      "title": "Integraciones",
+      "scope": "Cuenta empresarial, OAuth, Gmail, Calendar y prueba controlada",
+      "status": "pending_audit"
+    },
+    {
+      "order": 7,
+      "id": "servicios-programacion-v1",
+      "title": "Programación de servicios",
+      "scope": "Principal, refuerzo, residencial, técnicos, productos, precios y duración",
+      "status": "pending"
+    },
+    {
+      "order": 8,
+      "id": "servicios-agenda-v1",
+      "title": "Gestión de agenda",
+      "scope": "Vistas, filtros, cruces, reprogramación y cancelación",
+      "status": "pending"
+    },
+    {
+      "order": 9,
+      "id": "servicios-proximos-confirmar-v1",
+      "title": "Próximos por confirmar",
+      "scope": "Periodicidad, seguimiento, contacto y agendamiento",
+      "status": "pending"
+    },
+    {
+      "order": 10,
+      "id": "sedes-seguimiento-v1",
+      "title": "Seguimiento de sedes",
+      "scope": "Consulta de puestos, hallazgos, evidencias e históricos",
+      "status": "pending"
+    },
+    {
+      "order": 11,
+      "id": "tecnico-inicio-servicio-v1",
+      "title": "Inicio del servicio",
+      "scope": "Agenda personal, datos del cliente, preparación, inicio y offline",
+      "status": "pending"
+    },
+    {
+      "order": 12,
+      "id": "tecnico-evaluacion-mip-v1",
+      "title": "Recorrido y evaluación MIP",
+      "scope": "Orden, áreas, criterios, observaciones y áreas sin acceso",
+      "status": "pending"
+    },
+    {
+      "order": 13,
+      "id": "tecnico-puestos-monitoreo-v1",
+      "title": "Puestos de monitoreo",
+      "scope": "Alta, revisión, trampas, capturas, estados y evidencias; auditar asociación de cebos",
+      "status": "pending_audit"
+    },
+    {
+      "order": 14,
+      "id": "tecnico-hallazgos-v1",
+      "title": "Gestión de hallazgos",
+      "scope": "Apertura, seguimiento, acciones correctivas, fotos y cierre; auditar sincronización",
+      "status": "pending_audit"
+    },
+    {
+      "order": 15,
+      "id": "tecnico-finalizacion-v1",
+      "title": "Finalización",
+      "scope": "Vehículos atendidos, pendientes, firmas, sincronización y envío",
+      "status": "pending_audit"
+    },
+    {
+      "order": 16,
+      "id": "tecnico-refuerzos-residenciales-v1",
+      "title": "Refuerzos y residenciales",
+      "scope": "Diferencias y flujo simplificado",
+      "status": "pending"
+    },
+    {
+      "order": 17,
+      "id": "informes-tecnicos-v1",
+      "title": "Informes técnicos",
+      "scope": "Historial, gráficas, evidencias, PDF, QR, acceso público y envío",
+      "status": "pending_audit"
+    },
+    {
+      "order": 18,
+      "id": "certificados-gestion-v1",
+      "title": "Gestión de certificados",
+      "scope": "Plantillas Word, variables, vigencias, generación y regeneración, envío",
+      "status": "pending_audit"
+    },
+    {
+      "order": 19,
+      "id": "finanzas-pagos-cartera-v1",
+      "title": "Pagos y cartera",
+      "scope": "Crédito, anticipos, abonos, saldos, confirmaciones y anulaciones",
+      "status": "pending_audit"
+    },
+    {
+      "order": 20,
+      "id": "finanzas-caja-tecnicos-v1",
+      "title": "Caja de técnicos",
+      "scope": "Reportes, comprobantes, entregas y saldo",
+      "status": "pending_audit"
+    },
+    {
+      "order": 21,
+      "id": "clientes-sedes-v2",
+      "title": "Actualización de gestión de sedes",
+      "scope": "Cambios desde el video publicado; evitar duplicar tutoriales de áreas y vehículos",
+      "status": "pending"
+    }
+  ]
+}
