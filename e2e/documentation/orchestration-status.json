@@ -926,7 +926,30 @@
       "artifactId": 16068142134,
       "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47837989387/artifacts/16068142134",
       "artifactSha256": "ef3f2cd56f22af7ca5673bf672262a682b77d0e23469bbc5355d3458887f132a",
-      "editorialReview": "pending"
+      "editorialReview": "verified",
+      "privateBackup": {
+        "bucket": "sr-documentation-candidates",
+        "archiveKey": "candidates/informes-tecnicos-v1/artifact.zip",
+        "archiveSha256": "ef3f2cd56f22af7ca5673bf672262a682b77d0e23469bbc5355d3458887f132a",
+        "archiveVerified": true,
+        "additionalVerified": [
+          "subtitles.srt",
+          "narration.json",
+          "validation.json"
+        ]
+      },
+      "publicMedia": {
+        "bucket": "sr-documentation-media",
+        "verified": true,
+        "key": "manual/informes-tecnicos/v1/informes-tecnicos-v1.mp4",
+        "url": "https://pub-2559f81105d04a23a042fba8f4f13697.r2.dev/manual/informes-tecnicos/v1/informes-tecnicos-v1.mp4"
+      },
+      "mintlify": {
+        "path": "operacion/informes-tecnicos",
+        "status": "merged_pending_deploy",
+        "pullRequest": "https://github.com/savelasquezs/docs/pull/35",
+        "commit": "e91ecf8702b5c18a52dccdfb2861c308a2408bb7"
+      }
     },
     {
       "order": 18,
