@@ -63,9 +63,31 @@ export async function showIntro(page: Page, narration: NarrationContent) {
   `)
 }
 
+async function keepRecordingLayer(page: Page, id: string) {
+  await page.locator('#' + id).evaluate(element => {
+    const observer = new MutationObserver(() => {
+      if (element.hasAttribute('data-docs-recording-ended')) {
+        observer.disconnect()
+        return
+      }
+      const dialogs = Array.from(document.querySelectorAll<HTMLDialogElement>('dialog[open]'))
+      const host = dialogs.at(-1) ?? document.body
+      if (element.parentElement !== host) host.appendChild(element)
+    })
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['open', 'data-docs-recording-ended'],
+    })
+  })
+}
+
 export async function installRecordingUi(page: Page) {
   await page.evaluate(() => {
-    document.getElementById('docs-demo-cursor')?.remove()
+    const previousCursor = document.getElementById('docs-demo-cursor')
+    previousCursor?.setAttribute('data-docs-recording-ended', '')
+    previousCursor?.remove()
     const cursor = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
     cursor.id = 'docs-demo-cursor'
     cursor.setAttribute('viewBox', '0 0 28 34')
@@ -81,6 +103,7 @@ export async function installRecordingUi(page: Page) {
     })
     document.body.appendChild(cursor)
   })
+  await keepRecordingLayer(page, 'docs-demo-cursor')
 }
 
 export async function promoteRecordingUi(page: Page) {
@@ -186,7 +209,9 @@ export async function resetLocalZoom(target: Locator) {
 
 export async function showCaption(page: Page, text: string) {
   await page.evaluate(({ captionText }) => {
-    document.getElementById('docs-demo-caption')?.remove()
+    const previousCaption = document.getElementById('docs-demo-caption')
+    previousCaption?.setAttribute('data-docs-recording-ended', '')
+    previousCaption?.remove()
     const caption = document.createElement('div')
     caption.id = 'docs-demo-caption'
     caption.textContent = captionText
@@ -202,10 +227,15 @@ export async function showCaption(page: Page, text: string) {
     const openDialogs = Array.from(document.querySelectorAll<HTMLDialogElement>('dialog[open]'))
     ;(openDialogs.at(-1) ?? document.body).appendChild(caption)
   }, { captionText: text })
+  await keepRecordingLayer(page, 'docs-demo-caption')
 }
 
 export async function clearCaption(page: Page) {
-  await page.evaluate(() => document.getElementById('docs-demo-caption')?.remove())
+  await page.evaluate(() => {
+    const caption = document.getElementById('docs-demo-caption')
+    caption?.setAttribute('data-docs-recording-ended', '')
+    caption?.remove()
+  })
 }
 
 export async function demoClick(target: Locator) {
