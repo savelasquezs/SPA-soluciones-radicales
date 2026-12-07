@@ -90,7 +90,7 @@
       "id": "mip-metodos-aplicacion-v1",
       "title": "Métodos de aplicación",
       "scope": "Crear, editar, desactivar, reactivar y asociar a productos",
-      "status": "recording",
+      "status": "candidate_validated",
       "branch": "video/mip-metodos-aplicacion-v1",
       "commit": "c3834de3449c22fef93a96a5dda91b9832cb1e5d",
       "runId": 47807511209,
@@ -110,7 +110,15 @@
         ],
         "limitations": "Flujo administrativo de métodos y asociaciones implementado. La demostración intercepta API; no valida Neon real. No incluye programación ni ejecución técnica, ni repite alta completa de productos."
       },
-      "note": "Fuentes de storyboard, narración, Playwright y registro creadas en único commit; workflow de grabación confirmado en curso. Próxima acción: revisar resultado, logs y artefacto; corregir fallo concreto si existe."
+      "note": "Primer intento exitoso. Playwright 1 passed; render y validación técnica 111.68 s, 1920x1080 H.264/AAC; carga de artefacto confirmada. Revisión audiovisual/editorial pendiente; no publicado.",
+      "artifactId": 16054885935,
+      "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47807511209/artifacts/16054885935",
+      "durationSeconds": 111.68,
+      "validatedAt": "2026-12-07T11:15:54Z",
+      "expiresAt": "2027-01-06T11:15:54Z",
+      "editorialReview": "pending",
+      "resolution": "1920x1080",
+      "codecs": "H.264 + AAC"
     },
     {
       "order": 4,
