@@ -52,5 +52,14 @@
     "output": "clientes-gestion-sedes-v1.mp4",
     "artifact": "documentation-video-clientes-gestion-sedes-v1",
     "metadataTitle": "Gestión de sedes · Manual de usuario"
+  },
+  "tecnico-evaluacion-mip-v1": {
+    "id": "tecnico-evaluacion-mip-v1",
+    "narration": "e2e/documentation/mip-ready.narration.json",
+    "spec": "e2e/documentation/mip-ready.docs.spec.ts",
+    "storyboard": "e2e/documentation/mip-ready.storyboard.md",
+    "output": "tecnico-evaluacion-mip-v1.mp4",
+    "artifact": "documentation-video-tecnico-evaluacion-mip-v1",
+    "metadataTitle": "Recorrido y evaluación MIP · Manual de usuario"
   }
 }

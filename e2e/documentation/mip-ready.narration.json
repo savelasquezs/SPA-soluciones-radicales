@@ -1,0 +1,14 @@
+{
+  "title":"Recorrido y evaluación MIP",
+  "subtitle":"Orden, criterios, observaciones y áreas sin acceso",
+  "segments":[
+    {"id":"intro","text":"Aprende a ordenar el recorrido, evaluar los criterios MIP y registrar un área a la que no pudiste acceder."},
+    {"id":"route","text":"Después de iniciar, pulsa Cambiar área y luego Ordenar áreas. Ajusta el recorrido según el orden en que harás la visita."},
+    {"id":"area","text":"Aplica el orden y elige el área que vas a evaluar. Cada área muestra sus propios criterios."},
+    {"id":"evaluate","text":"Elige la calificación que corresponde al criterio. Aquí seleccionamos Cumple parcialmente."},
+    {"id":"note","text":"En Fotos y observación, registra qué encontraste y pulsa Guardar. Comprueba el estado antes de cambiar de área."},
+    {"id":"blocked","text":"Si no puedes entrar a otra área, selecciona Registrar área sin acceso. Explica el motivo y adjunta la evidencia requerida."},
+    {"id":"saved","text":"Guarda el área sin acceso y elige si quieres permanecer en ella. El registro conserva el motivo y la evidencia."},
+    {"id":"outro","text":"Ya puedes completar la evaluación del recorrido y dejar documentadas las excepciones de acceso."}
+  ]
+}
