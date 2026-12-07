@@ -1,0 +1,98 @@
+{
+  "title": "Gestión de usuarios",
+  "subtitle": "Acceso, roles y credenciales del equipo",
+  "segments": [
+    {
+      "id": "intro",
+      "text": "Aprende a autorizar usuarios, asignar roles, registrar credenciales técnicas y controlar el acceso al sistema."
+    },
+    {
+      "id": "navigate",
+      "text": "En Administración, abre Usuarios para gestionar el acceso del equipo."
+    },
+    {
+      "id": "list",
+      "text": "La lista muestra el correo Google, los roles, la credencial y el estado de cada usuario."
+    },
+    {
+      "id": "new",
+      "text": "Presiona Agregar usuario para autorizar a una nueva persona."
+    },
+    {
+      "id": "name",
+      "text": "Registra el nombre completo de la persona."
+    },
+    {
+      "id": "email",
+      "text": "Ingresa el correo de su cuenta Google. Aquí utilizamos un correo ficticio exclusivamente para la demostración."
+    },
+    {
+      "id": "roles",
+      "text": "En Acceso y roles, selecciona Administrador o Técnico según las funciones que tendrá la persona."
+    },
+    {
+      "id": "tech",
+      "text": "Para este ejemplo, dejamos Técnico en Sí y Administrador en No. Cada usuario necesita al menos un rol."
+    },
+    {
+      "id": "credential",
+      "text": "El certificado técnico es opcional. Puedes adjuntar un PDF, JPG o PNG desde Seleccionar archivo."
+    },
+    {
+      "id": "issued",
+      "text": "Si adjuntas un certificado, registra su fecha de emisión."
+    },
+    {
+      "id": "expiry",
+      "text": "Indica también la fecha de vencimiento. No puede ser anterior a la emisión."
+    },
+    {
+      "id": "create",
+      "text": "Presiona Crear usuario para guardar los datos y autorizar la cuenta."
+    },
+    {
+      "id": "created",
+      "text": "El nuevo usuario aparece como Activo. La credencial vigente se identifica en su propia columna."
+    },
+    {
+      "id": "linked",
+      "text": "El correo de una cuenta ya vinculada a Google no se puede modificar desde esta pantalla."
+    },
+    {
+      "id": "edit",
+      "text": "Para cambiar los datos o los roles de otro usuario, abre su acción Editar."
+    },
+    {
+      "id": "dual",
+      "text": "Si también necesitas darle funciones administrativas, cambia Administrador a Sí. Conserva el rol Técnico si sigue siendo necesario."
+    },
+    {
+      "id": "current-cert",
+      "text": "El certificado actual se conserva si no adjuntas otro archivo. Desde Ver certificado puedes consultarlo."
+    },
+    {
+      "id": "save",
+      "text": "Presiona Guardar cambios. La lista refleja los roles actualizados."
+    },
+    {
+      "id": "deactivate",
+      "text": "Para retirar el acceso, edita el usuario y cambia Estado a Inactivo."
+    },
+    {
+      "id": "confirm",
+      "text": "Guarda los cambios y confirma Desactivar. El usuario pierde el acceso, pero conserva su historial."
+    },
+    {
+      "id": "inactive",
+      "text": "El registro sigue en la lista con el estado Inactivo. Si necesita volver, puedes editarlo y cambiar el estado a Activo."
+    },
+    {
+      "id": "reactivate",
+      "text": "Selecciona Activo y guarda los cambios para volver a autorizar su ingreso."
+    },
+    {
+      "id": "outro",
+      "text": "Ya sabes cómo autorizar, editar y desactivar usuarios sin eliminar el historial del equipo."
+    }
+  ]
+}
