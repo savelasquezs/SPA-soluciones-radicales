@@ -9,8 +9,21 @@
       "scope": "Acceso, roles, navegación, perfil, apariencia y resúmenes",
       "status": "recording",
       "branch": "video/inicio-primeros-pasos-v1",
-      "commit": "6adf1e50c33afa9b630646e112869e4e3079d77b",
-      "runId": 47796895925
+      "commit": "14c00d17bfe3ac213e8ebfa11959e8072fa7512c",
+      "runId": 47801333060,
+      "previousRuns": [
+        {
+          "runId": 47744210230,
+          "result": "failed",
+          "reason": "Control de apariencia móvil oculto en escritorio"
+        },
+        {
+          "runId": 47796895925,
+          "result": "failed",
+          "reason": "Selector de apariencia por etiqueta exacta no localizado"
+        }
+      ],
+      "note": "Tercera ejecución: selector nativo .theme-select select, grabación en curso."
     },
     {
       "order": 2,
