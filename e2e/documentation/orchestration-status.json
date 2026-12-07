@@ -197,7 +197,7 @@
       "id": "clientes-gestion-vehiculos-v1",
       "title": "Gestión de vehículos",
       "scope": "Registro, edición, estados, certificados históricos",
-      "status": "recording",
+      "status": "candidate_validated",
       "branch": "video/clientes-gestion-vehiculos-v1",
       "commit": "84223bde16b2146af3575b0b9d04c98710ed891c",
       "runId": 47826347134,
@@ -210,14 +210,38 @@
           "Rama histórica video/clientes-vehiculos-v1",
           "Grabación local de Playwright superada con datos ficticios"
         ]
-      }
+      },
+      "artifactId": 16062307693,
+      "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47826347134/artifacts/16062307693",
+      "artifactSha256": "e4aad31063012075c44ec492c3643ff84fc971313dfc564f1b6a537acc722807",
+      "expiresAt": "2027-01-06T13:07:35Z",
+      "durationSeconds": 103,
+      "editorialReview": "pending",
+      "resolution": "1920x1080",
+      "codecs": "H.264 + AAC",
+      "note": "GitHub Actions superó la grabación y la validación. ZIP verificado por SHA-256 y MP4 confirmado localmente con FFprobe. Incluye timeline y audios."
     },
     {
       "order": 6,
       "id": "integraciones-google-v1",
       "title": "Integraciones",
       "scope": "Cuenta empresarial, OAuth, Gmail, Calendar y prueba controlada",
-      "status": "pending_audit"
+      "status": "recording",
+      "branch": "video/integraciones-google-v1",
+      "commit": "be6c9cbff3f6724fbe22316960699fe0beadfee8",
+      "runId": 47827212242,
+      "runUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47827212242",
+      "audit": {
+        "base": "1633280e484bf22023ab662d7f37691e3e986f6f",
+        "evidence": [
+          "src/views/IntegrationsView.vue",
+          "src/services/integrationsService.ts",
+          "functions/api/app.ts (estado Google, retorno OAuth y Gmail)",
+          "docs/product/service-scheduling.md (Calendar)",
+          "Prueba local de navegador superada"
+        ],
+        "limitations": "El retorno de consentimiento y el envío de Gmail se simulan con datos ficticios. Calendar sincroniza cambios de Agenda; Integraciones no tiene botón de prueba Calendar."
+      }
     },
     {
       "order": 7,
