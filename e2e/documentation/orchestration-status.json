@@ -450,7 +450,29 @@
       "resolution": "1920x1080",
       "codecs": "H.264 + AAC",
       "note": "GitHub Actions y FFprobe validaron el MP4. ZIP cotejado por SHA-256. Demuestra el resolver un cruce, reprogramar y cancelar una visita de prueba.",
-      "editorialReview": "pending"
+      "editorialReview": "verified",
+      "privateBackup": {
+        "bucket": "sr-documentation-candidates",
+        "archiveKey": "candidates/servicios-agenda-v1/artifact.zip",
+        "archiveSha256": "feb36f325f261f18d1949851da0ad1362a1a870de2c365432eb4e3aac0af08ec",
+        "archiveVerified": true,
+        "additionalVerified": [
+          "subtitles.srt",
+          "narration.json",
+          "validation.json"
+        ]
+      },
+      "publicMedia": {
+        "verified": true,
+        "key": "manual/servicios-agenda/v1/servicios-agenda-v1.mp4",
+        "url": "https://pub-2559f81105d04a23a042fba8f4f13697.r2.dev/manual/servicios-agenda/v1/servicios-agenda-v1.mp4"
+      },
+      "mintlify": {
+        "path": "operacion/agenda",
+        "status": "merged_pending_deploy",
+        "pullRequest": "https://github.com/savelasquezs/docs/pull/25",
+        "commit": "886952a19a37c33b80334e7d7bd4428d8022e639"
+      }
     },
     {
       "order": 9,
