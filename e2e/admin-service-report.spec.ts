@@ -14,7 +14,7 @@ const publicToken = 'a'.repeat(43)
 const photo = (value: string) => 'services/' + serviceId + '/' + value
 const sharedPhoto = photo('criteria/' + evaluationId + '/evidence/residuos.png')
 const closureNote = 'Coordinar el retiro de residuos con el responsable de la sede.'
-const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jLZsAAAAASUVORK5CYII=', 'base64')
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAFUlEQVR42mNUyO5kwAaYGHAAekgAAKNBASCmAbYNAAAAAElFTkSuQmCC', 'base64')
 const result: ServiceResultsData = {
   id:serviceId, solicitud:'SR-00000008', cliente:'Empresa de prueba', nit:'900000001',
   sede:'Sucursal Central', direccion:'Calle 1', tecnico:'Laura Técnica',
@@ -88,9 +88,50 @@ function service(): AdminService {
     calendar:{estado:'SINCRONIZADO',ultimaSyncAt:null,error:null},executionLock:null,motivoCancelacion:null,canceladoAt:null,
   }
 }
-async function setup(page: Page, role: 'ADMINISTRADOR' | 'TECNICO', expiredSignatures = false) {
+function vehicleVisit(id: string, email: string) {
+  const plates = ['QA101', 'QA102']
+  const clientId = '10000000-0000-4000-8000-000000000025'
+  const siteId = '10000000-0000-4000-8000-000000000026'
+  const report = JSON.parse(JSON.stringify(result).replaceAll(serviceId, id).replaceAll(result.solicitud, 'QA-0103')) as ServiceResultsData
+  Object.assign(report, {
+    cliente: 'Logística Horizonte QA', sede: 'Patio de operaciones',
+    vehiclesEnabled: true, attendedVehicles: plates,
+    closureNotes: [...result.closureNotes!, 'Revisar los sellos de los vehículos antes del próximo despacho.'],
+  })
+  return {
+    report,
+    customerEmails: [email],
+    client: { id: clientId, nombre: report.cliente, tipoCliente: 'NEGOCIO', nit: report.nit, correos: [email],
+      activo: true, version: 1, vigenciaCertificadoMeses: 12, sedesCount: 1 },
+    site: { id: siteId, clientId, nombre: report.sede, direccion: report.direccion, tipoSede: 'NEGOCIO',
+      activo: true, version: 1, correos: [], heredaCorreosCliente: true, manejaRefuerzo: false,
+      manejaVehiculos: true, generaCertificadoVehiculo: true, planoStoragePath: null,
+      vigenciaCertificadoVehiculoMeses: 12, contactoPrincipalNombre: report.firmanteCliente,
+      contactoPrincipalCorreo: email, contactoPrincipalCelular: '', valorServicio: 150000,
+      periodicidadMeses: 1, duracionServicioMinutos: 60, areasCount: report.areas.length },
+    vehicles: [...plates, 'QA103'].map((placa, index) => ({
+      id: '10000000-0000-4000-8000-00000000004' + index, siteId, placa, activo: true, version: 1,
+    })),
+    certificates: [
+      { id: certificateId, type: 'ESTABLECIMIENTO', label: 'Establecimiento', expiresOn: '2027-12-07' },
+      ...plates.map((plate, index) => ({
+        id: '10000000-0000-4000-8000-00000000003' + index, type: 'VEHICULO', label: plate, expiresOn: '2027-12-07',
+      })),
+    ],
+  }
+}
+
+async function setup(page: Page, role: 'ADMINISTRADOR' | 'TECNICO', expiredSignatures = false,
+  visit?: ReturnType<typeof vehicleVisit> & { token: string; gmailConnected?: boolean }) {
   const requests: Record<string, unknown>[] = []
   let publicHasAuthorization = false
+  const report = visit?.report ?? result
+  const servicePath = '/api/admin/services/' + report.id
+  const record = { ...service(), id: report.id, solicitud: report.solicitud, clienteNombre: report.cliente,
+    sedeNombre: report.sede, closureNotes: report.closureNotes,
+    ...(visit ? { clientId: visit.client.id, sedeId: visit.site.id, tipoSede: 'NEGOCIO',
+      contacto: { nombre: visit.site.contactoPrincipalNombre, celular: null, correos: visit.customerEmails } } : {}),
+  }
   await page.addInitScript(() => {
     window.print = () => document.body.setAttribute('data-report-printed', 'true')
   })
@@ -110,28 +151,40 @@ async function setup(page: Page, role: 'ADMINISTRADOR' | 'TECNICO', expiredSigna
     }})
     if (url.pathname === '/api/admin/services/workspace') return route.fulfill({json:{sedes:[],tecnicos:[],productos:[]}})
     if (url.pathname === '/api/admin/services/pending-count') return route.fulfill({json:{count:0}})
-    if (url.pathname === '/api/admin/services') return route.fulfill({json:{items:[service()],total:1,page:1,pageSize:25,pendingCount:0}})
-    if (url.pathname === '/api/admin/services/' + serviceId) return route.fulfill({json:{...service(),closureNotes:result.closureNotes}})
-    if (url.pathname === '/api/admin/services/' + serviceId + '/report-sharing' && route.request().method()==='GET') return route.fulfill({json:{registeredEmails:['sede@example.test','cliente@example.test'],certificates:[{id:certificateId,type:'ESTABLECIMIENTO',label:'Establecimiento',expiresOn:'2027-10-09'}],activeLinks:0,lastSharedAt:null,gmailConnected:true}})
-    if (url.pathname === '/api/admin/services/' + serviceId + '/report-sharing/send') { requests.push(route.request().postDataJSON()); return route.fulfill({json:{sent:true,linkExpiresAt:'2027-01-09T00:00:00Z',attachmentCount:1}}) }
-    if (url.pathname === '/api/admin/services/' + serviceId + '/report-sharing/revoke') return route.fulfill({json:{revoked:1}})
+    if (visit && route.request().method() === 'GET') {
+      if (url.pathname === '/api/clients/' + visit.client.id) return route.fulfill({json:visit.client})
+      if (url.pathname === '/api/clients/' + visit.client.id + '/sites') return route.fulfill({json:[visit.site]})
+      if (url.pathname === '/api/sites/' + visit.site.id) return route.fulfill({json:visit.site})
+      if (url.pathname === '/api/sites/' + visit.site.id + '/vehicles') return route.fulfill({json:visit.vehicles})
+    }
+    if (url.pathname === '/api/admin/services') return route.fulfill({json:{items:visit ? [service(), record] : [service()],total:visit ? 2 : 1,page:1,pageSize:25,pendingCount:0}})
+    if (url.pathname === servicePath) return route.fulfill({json:record})
+    if (url.pathname === servicePath + '/report-sharing' && route.request().method()==='GET') return route.fulfill({json:{registeredEmails:visit?.customerEmails ?? ['sede@example.test','cliente@example.test'],certificates:visit?.certificates ?? [{id:certificateId,type:'ESTABLECIMIENTO',label:'Establecimiento',expiresOn:'2027-10-09'}],activeLinks:0,lastSharedAt:null,gmailConnected:visit?.gmailConnected ?? true}})
+    if (url.pathname === servicePath + '/report-sharing/send') {
+      if (visit?.gmailConnected === false) return route.fulfill({status:503,json:{error:'La vista local no está conectada a Gmail.'}})
+      requests.push(route.request().postDataJSON())
+      return route.fulfill({json:{sent:true,linkExpiresAt:'2027-03-07T00:00:00Z',attachmentCount:visit?.certificates.length ?? 1}})
+    }
+    if (url.pathname === servicePath + '/report-sharing/revoke') return route.fulfill({json:{revoked:1}})
     if (url.pathname === '/api/public/reports/resolve') {
+      if (visit && route.request().postDataJSON().token !== visit.token) return route.fulfill({status:404,json:{error:'Informe no encontrado'}})
       publicHasAuthorization ||= !!route.request().headers()['authorization']
       return route.fulfill({json:{data:publicReportData({
-        ...result, firmaTecnicoVencida: expiredSignatures, firmaClienteVencida: expiredSignatures,
+        ...report, firmaTecnicoVencida: expiredSignatures, firmaClienteVencida: expiredSignatures,
       })}})
     }
     if (url.pathname === '/api/public/reports/product-sheet') {publicHasAuthorization ||= !!route.request().headers()['authorization'];return route.fulfill({json:{url:'https://r2.example.test/ficha.pdf'}})}
-    if (url.pathname === '/api/admin/services/' + serviceId + '/results/product-sheet') return route.fulfill({json:{url:'https://r2.example.test/ficha.pdf'}})
+    if (url.pathname === servicePath + '/results/product-sheet') return route.fulfill({json:{url:'https://r2.example.test/ficha.pdf'}})
     if (url.pathname === '/api/public/reports/media') {
+      if (visit && route.request().postDataJSON().token !== visit.token) return route.fulfill({status:404,json:{error:'Informe no encontrado'}})
       publicHasAuthorization ||= !!route.request().headers()['authorization']
       const { mediaId } = route.request().postDataJSON()
       return route.fulfill({ json: { url: 'https://r2.example.test/' + encodeURIComponent(mediaId) + '.png' } })
     }
-    if (url.pathname === '/api/admin/services/' + serviceId + '/results') return route.fulfill({json:{data:{
-      ...result, firmaTecnicoVencida: expiredSignatures, firmaClienteVencida: expiredSignatures,
+    if (url.pathname === servicePath + '/results') return route.fulfill({json:{data:{
+      ...report, firmaTecnicoVencida: expiredSignatures, firmaClienteVencida: expiredSignatures,
     }}})
-    if (url.pathname === '/api/admin/services/' + serviceId + '/media/read-url') return route.fulfill({json:{url:'https://r2.example.test/' + encodeURIComponent(url.searchParams.get('path') || '') + '.png'}})
+    if (url.pathname === servicePath + '/media/read-url') return route.fulfill({json:{url:'https://r2.example.test/' + encodeURIComponent(url.searchParams.get('path') || '') + '.png'}})
     return route.fulfill({status:404,json:{error:'Ruta inesperada: ' + url.pathname}})
   })
   return { requests, publicHasAuthorization: () => publicHasAuthorization }
@@ -193,6 +246,34 @@ test('el informe y los resultados administrativos conservan las notas y enlazan 
   await expect(page.getByText('Mejorar disposición',{exact:true})).toHaveCount(1)
   await page.emulateMedia({media:'print'})
   await expect(page.getByText(closureNote,{exact:true})).toBeVisible()
+})
+
+test('el informe del cliente reúne vehículos, notas de cierre y fotos de hallazgos', async ({page}) => {
+  const email = 'vehiculos@example.test'
+  const visit = { ...vehicleVisit('10000000-0000-4000-8000-000000000029', email), token: 'b'.repeat(43) }
+  const { requests } = await setup(page, 'ADMINISTRADOR', false, visit)
+  await page.goto('/clientes/' + visit.client.id + '/sedes/' + visit.site.id + '?tab=vehicles')
+  await expect(page.getByRole('row',{name:/QA103/})).toBeVisible()
+  await page.goto('/servicios/' + visit.report.id + '/informe')
+  await page.getByRole('button',{name:'Enviar informe',exact:true}).click()
+  const dialog = page.getByRole('dialog',{name:'Enviar informe'})
+  await dialog.getByRole('checkbox',{name:email}).check()
+  await dialog.getByRole('button',{name:'Enviar informe',exact:true}).click()
+  await expect.poll(() => requests[0]).toMatchObject({recipients:[email],certificateIds:[]})
+
+  await page.goto('/informe/consulta/' + visit.token)
+  const vehicles = page.getByRole('region',{name:'Vehículos atendidos'})
+  await expect(vehicles).toContainText('QA101')
+  await expect(vehicles).toContainText('QA102')
+  await expect(vehicles).not.toContainText('QA103')
+  await expect(page.getByRole('region',{name:'Observaciones y recomendaciones'}).getByRole('listitem')).toHaveCount(2)
+  const photo = page.getByRole('img',{name:'Apertura · QA-0103 · Foto 1'})
+  await expect(photo).toBeVisible()
+  await photo.scrollIntoViewIfNeeded()
+  await expect.poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+  await page.emulateMedia({media:'print'})
+  await expect(photo).toBeVisible()
+  await expect(page.getByText(visit.report.closureNotes![1]!,{exact:true})).toBeVisible()
 })
 
 test('las tendencias interactivas muestran cifras y variación por mouse, teclado y toque sin alterar el A4', async ({page}) => {
