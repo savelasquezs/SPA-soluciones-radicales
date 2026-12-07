@@ -826,7 +826,30 @@
       "artifactId": 16067281592,
       "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47836216342/artifacts/16067281592",
       "artifactSha256": "ca6e60c67bf971efb99ccae28d03f52a6126b4540a869df4fb28709fcefbe745",
-      "editorialReview": "pending"
+      "editorialReview": "verified",
+      "privateBackup": {
+        "bucket": "sr-documentation-candidates",
+        "archiveKey": "candidates/tecnico-finalizacion-v1/artifact.zip",
+        "archiveSha256": "ca6e60c67bf971efb99ccae28d03f52a6126b4540a869df4fb28709fcefbe745",
+        "archiveVerified": true,
+        "additionalVerified": [
+          "subtitles.srt",
+          "narration.json",
+          "validation.json"
+        ]
+      },
+      "publicMedia": {
+        "bucket": "sr-documentation-media",
+        "verified": true,
+        "key": "manual/tecnico-finalizacion/v1/tecnico-finalizacion-v1.mp4",
+        "url": "https://pub-2559f81105d04a23a042fba8f4f13697.r2.dev/manual/tecnico-finalizacion/v1/tecnico-finalizacion-v1.mp4"
+      },
+      "mintlify": {
+        "path": "operacion/finalizacion",
+        "status": "merged_pending_deploy",
+        "pullRequest": "https://github.com/savelasquezs/docs/pull/32",
+        "commit": "1879cb95faee730ee1f473464f0d28da20d25deb"
+      }
     },
     {
       "order": 16,
