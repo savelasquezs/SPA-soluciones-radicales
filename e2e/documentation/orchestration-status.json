@@ -1095,7 +1095,19 @@
       "id": "clientes-sedes-v2",
       "title": "Actualización de gestión de sedes",
       "scope": "Cambios desde el video publicado; evitar duplicar tutoriales de áreas y vehículos",
-      "status": "pending"
+      "status": "recording",
+      "branch": "video/clientes-sedes-v2",
+      "commit": "13fa6bea72a3e6d09f94b90f874990e2194abf52",
+      "runId": 47842550894,
+      "runUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47842550894",
+      "audit": {
+        "base": "8c373915b3d90de76aaa397bc5b0f047fc9245ca",
+        "evidence": [
+          "src/views/SiteDetailView.vue",
+          "e2e/site-insights.spec.ts",
+          "Playwright verificó la edición de una Sede y su historial contextual con filtros y datos ficticios."
+        ]
+      }
     }
   ]
 }
