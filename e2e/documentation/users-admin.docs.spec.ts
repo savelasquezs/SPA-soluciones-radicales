@@ -44,7 +44,29 @@ async function setupDemo(page: Page) {
     user({}),
     user({ id: uuid(2), authUserId: null, nombreCompleto: 'Operación Demo', correoGoogle: 'operacion@equipo.test', esAdmin: false, esTecnico: true }),
   ]
-  await page.addInitScript(() => localStorage.setItem('sr-theme-preference', 'dark'))
+  await page.addInitScript(() => {
+    localStorage.setItem('sr-theme-preference', 'dark')
+    // As in mip-catalogs.docs.spec.ts, isolate the Vite worker from the
+    // documentation recording. Keep the valid synthetic PDF and the real
+    // upload and save UI; only simulate its compression in this demo.
+    const NativeWorker = window.Worker
+    class DemoFileWorker {
+      onmessage: ((event: MessageEvent) => void) | null = null
+      onerror: (() => void) | null = null
+      onmessageerror: (() => void) | null = null
+      postMessage(message: { file: File }): void {
+        setTimeout(() => this.onmessage?.({ data: { ok: true, file: message.file } } as MessageEvent), 250)
+      }
+      terminate(): void {}
+    }
+    window.Worker = new Proxy(NativeWorker, {
+      construct(target, args) {
+        return String(args[0]).includes('fileOptimization.worker')
+          ? new DemoFileWorker()
+          : Reflect.construct(target, args)
+      },
+    })
+  })
   await page.route('**/get-session', async route => {
     await route.fulfill({ json: {
       session: { id: 'demo-session', userId: 'demo-auth', token: 'demo-token', expiresAt: '2099-01-01T00:00:00.000Z', createdAt: demoDate, updatedAt: demoDate },
