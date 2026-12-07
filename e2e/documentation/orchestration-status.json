@@ -805,7 +805,7 @@
       "id": "tecnico-finalizacion-v1",
       "title": "Finalización",
       "scope": "Vehículos atendidos, pendientes, firmas, sincronización y envío",
-      "status": "recording",
+      "status": "candidate_validated",
       "branch": "video/tecnico-finalizacion-v1",
       "commit": "fa123f2f681f21ce7157471050669c70e2707103",
       "runId": 47836216342,
@@ -818,14 +818,34 @@
           "docs/product/service-report.md",
           "Playwright verificó selección de vehículo, observaciones, firmas simuladas, cola sin conexión, sincronización y apertura del envío opcional sin despachar el correo."
         ]
-      }
+      },
+      "durationSeconds": 87.08,
+      "codecs": "H.264 + AAC",
+      "resolution": "1920x1080",
+      "expiresAt": "2027-01-06T14:01:31Z",
+      "artifactId": 16067281592,
+      "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47836216342/artifacts/16067281592",
+      "artifactSha256": "ca6e60c67bf971efb99ccae28d03f52a6126b4540a869df4fb28709fcefbe745",
+      "editorialReview": "pending"
     },
     {
       "order": 16,
       "id": "tecnico-refuerzos-residenciales-v1",
       "title": "Refuerzos y residenciales",
       "scope": "Diferencias y flujo simplificado",
-      "status": "pending"
+      "status": "recording",
+      "branch": "video/tecnico-refuerzos-residenciales-v1",
+      "commit": "8b25823c63106b31a31352bea640cb2c290d2cff",
+      "runId": 47837093030,
+      "runUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47837093030",
+      "audit": {
+        "base": "8c373915b3d90de76aaa397bc5b0f047fc9245ca",
+        "evidence": [
+          "docs/product/service-execution.md",
+          "e2e/technician-services.spec.ts",
+          "Playwright verificó los recorridos diferenciados de refuerzo y residencial con servicios ficticios."
+        ]
+      }
     },
     {
       "order": 17,
