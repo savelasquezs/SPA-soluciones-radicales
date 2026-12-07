@@ -1030,7 +1030,30 @@
       "artifactId": 16068512457,
       "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47839536504/artifacts/16068512457",
       "artifactSha256": "171d99284f5dde9cf39f7fa8fad1fdca2ccd9b93d78d7ae03cde74f5d1f0e691",
-      "editorialReview": "pending"
+      "editorialReview": "verified",
+      "privateBackup": {
+        "bucket": "sr-documentation-candidates",
+        "archiveKey": "candidates/finanzas-pagos-cartera-v1/artifact.zip",
+        "archiveSha256": "171d99284f5dde9cf39f7fa8fad1fdca2ccd9b93d78d7ae03cde74f5d1f0e691",
+        "archiveVerified": true,
+        "additionalVerified": [
+          "subtitles.srt",
+          "narration.json",
+          "validation.json"
+        ]
+      },
+      "publicMedia": {
+        "bucket": "sr-documentation-media",
+        "verified": true,
+        "key": "manual/finanzas-pagos-cartera/v1/finanzas-pagos-cartera-v1.mp4",
+        "url": "https://pub-2559f81105d04a23a042fba8f4f13697.r2.dev/manual/finanzas-pagos-cartera/v1/finanzas-pagos-cartera-v1.mp4"
+      },
+      "mintlify": {
+        "path": "administracion/pagos-cartera",
+        "status": "merged_pending_deploy",
+        "pullRequest": "https://github.com/savelasquezs/docs/pull/37",
+        "commit": "dfca8845289f36a61d48da48eb18d3f68b6d74e0"
+      }
     },
     {
       "order": 20,
