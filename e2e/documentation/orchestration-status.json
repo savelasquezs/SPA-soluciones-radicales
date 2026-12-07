@@ -90,7 +90,27 @@
       "id": "mip-metodos-aplicacion-v1",
       "title": "Métodos de aplicación",
       "scope": "Crear, editar, desactivar, reactivar y asociar a productos",
-      "status": "pending"
+      "status": "recording",
+      "branch": "video/mip-metodos-aplicacion-v1",
+      "commit": "c3834de3449c22fef93a96a5dda91b9832cb1e5d",
+      "runId": 47807511209,
+      "runUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47807511209",
+      "audit": {
+        "base": "1633280e484bf22023ab662d7f37691e3e986f6f",
+        "evidence": [
+          "AGENTS.md",
+          "tasks.md",
+          "docs/product/mip-catalogs.md",
+          "src/views/MipCatalogsView.vue",
+          "src/components/domain/catalogs/MipProductForm.vue",
+          "src/components/domain/catalogs/CatalogRecords.vue",
+          "src/services/mipCatalogsService.ts",
+          "src/stores/mipCatalogs.ts",
+          "e2e/mip-catalogs.spec.ts"
+        ],
+        "limitations": "Flujo administrativo de métodos y asociaciones implementado. La demostración intercepta API; no valida Neon real. No incluye programación ni ejecución técnica, ni repite alta completa de productos."
+      },
+      "note": "Fuentes de storyboard, narración, Playwright y registro creadas en único commit; workflow de grabación confirmado en curso. Próxima acción: revisar resultado, logs y artefacto; corregir fallo concreto si existe."
     },
     {
       "order": 4,
