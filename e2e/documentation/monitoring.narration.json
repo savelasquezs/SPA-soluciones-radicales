@@ -1,0 +1,15 @@
+{
+  "title":"Puestos de monitoreo",
+  "subtitle":"Instalación, capturas, estado y evidencias",
+  "segments":[
+    {"id":"intro","text":"Aprende a instalar un puesto de monitoreo y a documentar el estado y las capturas de una trampa existente."},
+    {"id":"points","text":"En el área del servicio, entra a Puestos. Selecciona Agregar puesto para registrar una instalación."},
+    {"id":"create","text":"Elige la trampa y, si ayuda a encontrarla, indica su ubicación. El número se asigna al sincronizar."},
+    {"id":"installed","text":"El puesto nuevo queda instalado en esta visita. El número asignado permite reconocerlo en visitas posteriores."},
+    {"id":"review","text":"Abre un puesto existente y selecciona el estado observado de la trampa."},
+    {"id":"captures","text":"En Capturas, registra únicamente las cantidades observadas. Si no detectaste una plaga, deja su casilla vacía."},
+    {"id":"proof","text":"Si la trampa pasó a Dañado o Fuera de uso, agrega una foto para documentar el cambio. También puedes escribir una observación."},
+    {"id":"save","text":"Guarda la revisión. Si no hay conexión, comprueba que el registro quede guardado en este celular para sincronizar luego."},
+    {"id":"outro","text":"Ya puedes registrar puestos instalados y conservar el historial de cada revisión."}
+  ]
+}

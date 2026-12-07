@@ -52,5 +52,14 @@
     "output": "clientes-gestion-sedes-v1.mp4",
     "artifact": "documentation-video-clientes-gestion-sedes-v1",
     "metadataTitle": "Gestión de sedes · Manual de usuario"
+  },
+  "tecnico-puestos-monitoreo-v1": {
+    "id": "tecnico-puestos-monitoreo-v1",
+    "narration": "e2e/documentation/monitoring.narration.json",
+    "spec": "e2e/documentation/monitoring.docs.spec.ts",
+    "storyboard": "e2e/documentation/monitoring.storyboard.md",
+    "output": "tecnico-puestos-monitoreo-v1.mp4",
+    "artifact": "documentation-video-tecnico-puestos-monitoreo-v1",
+    "metadataTitle": "Puestos de monitoreo · Manual de usuario"
   }
 }

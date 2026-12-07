@@ -39,6 +39,7 @@ export async function showIntro(page: Page, narration: NarrationContent) {
         <meta charset="utf-8" />
         <style>
           * { box-sizing: border-box; }
+          #__vue-devtools-container__ { display: none !important; }
           html, body { width: 100%; height: 100%; margin: 0; }
           body { display: grid; place-items: center; overflow: hidden; background: #0b0f14; color: #f4f7fa; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
           main { display: grid; width: min(980px, 82vw); justify-items: center; gap: 18px; text-align: center; animation: intro 560ms cubic-bezier(.22,.8,.25,1) both; }
@@ -63,11 +64,40 @@ export async function showIntro(page: Page, narration: NarrationContent) {
   `)
 }
 
+async function keepRecordingLayer(page: Page, id: string) {
+  await page.locator('#' + id).evaluate(element => {
+    const observer = new MutationObserver(() => {
+      if (element.hasAttribute('data-docs-recording-ended')) {
+        observer.disconnect()
+        return
+      }
+      const dialogs = Array.from(document.querySelectorAll<HTMLDialogElement>('dialog[open]'))
+      const host = dialogs.at(-1) ?? document.body
+      if (element.parentElement !== host) host.appendChild(element)
+    })
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['open', 'data-docs-recording-ended'],
+    })
+  })
+}
+
 export async function installRecordingUi(page: Page) {
   await page.evaluate(() => {
-    document.getElementById('docs-demo-cursor')?.remove()
+    if (!document.getElementById('docs-demo-hide-devtools')) {
+      const style = document.createElement('style')
+      style.id = 'docs-demo-hide-devtools'
+      style.textContent = '#__vue-devtools-container__ { display: none !important; }'
+      document.head.appendChild(style)
+    }
+    const previousCursor = document.getElementById('docs-demo-cursor')
+    previousCursor?.setAttribute('data-docs-recording-ended', '')
+    previousCursor?.remove()
     const cursor = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
     cursor.id = 'docs-demo-cursor'
+    cursor.setAttribute('aria-hidden', 'true')
     cursor.setAttribute('viewBox', '0 0 28 34')
     cursor.setAttribute('width', '28')
     cursor.setAttribute('height', '34')
@@ -81,6 +111,7 @@ export async function installRecordingUi(page: Page) {
     })
     document.body.appendChild(cursor)
   })
+  await keepRecordingLayer(page, 'docs-demo-cursor')
 }
 
 export async function promoteRecordingUi(page: Page) {
@@ -186,9 +217,12 @@ export async function resetLocalZoom(target: Locator) {
 
 export async function showCaption(page: Page, text: string) {
   await page.evaluate(({ captionText }) => {
-    document.getElementById('docs-demo-caption')?.remove()
+    const previousCaption = document.getElementById('docs-demo-caption')
+    previousCaption?.setAttribute('data-docs-recording-ended', '')
+    previousCaption?.remove()
     const caption = document.createElement('div')
     caption.id = 'docs-demo-caption'
+    caption.setAttribute('aria-hidden', 'true')
     caption.textContent = captionText
     Object.assign(caption.style, {
       position: 'fixed', left: '50%', bottom: '28px', transform: 'translateX(-50%)',
@@ -202,10 +236,15 @@ export async function showCaption(page: Page, text: string) {
     const openDialogs = Array.from(document.querySelectorAll<HTMLDialogElement>('dialog[open]'))
     ;(openDialogs.at(-1) ?? document.body).appendChild(caption)
   }, { captionText: text })
+  await keepRecordingLayer(page, 'docs-demo-caption')
 }
 
 export async function clearCaption(page: Page) {
-  await page.evaluate(() => document.getElementById('docs-demo-caption')?.remove())
+  await page.evaluate(() => {
+    const caption = document.getElementById('docs-demo-caption')
+    caption?.setAttribute('data-docs-recording-ended', '')
+    caption?.remove()
+  })
 }
 
 export async function demoClick(target: Locator) {
@@ -237,7 +276,11 @@ export async function pointAt(target: Locator, holdMs = 720) {
 
 export async function showOutro(page: Page) {
   await clearCaption(page)
-  await page.evaluate(() => document.getElementById('docs-demo-cursor')?.remove())
+  await page.evaluate(() => {
+    const cursor = document.getElementById('docs-demo-cursor')
+    cursor?.setAttribute('data-docs-recording-ended', '')
+    cursor?.remove()
+  })
   await page.evaluate(() => {
     document.getElementById('docs-demo-outro')?.remove()
     const outro = document.createElement('section')
