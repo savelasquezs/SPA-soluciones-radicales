@@ -605,7 +605,30 @@
       "artifactId": 16064399981,
       "artifactUrl": "https://github.com/savelasquezs/SPA-soluciones-radicales/actions/runs/47833134343/artifacts/16064399981",
       "artifactSha256": "17bd7911ebca418984e8809273200497cafeb0d9c0cc0871de473e44aed7d81b",
-      "editorialReview": "pending"
+      "editorialReview": "verified",
+      "privateBackup": {
+        "bucket": "sr-documentation-candidates",
+        "archiveKey": "candidates/tecnico-inicio-servicio-v1/artifact.zip",
+        "archiveSha256": "17bd7911ebca418984e8809273200497cafeb0d9c0cc0871de473e44aed7d81b",
+        "archiveVerified": true,
+        "additionalVerified": [
+          "subtitles.srt",
+          "narration.json",
+          "validation.json"
+        ]
+      },
+      "publicMedia": {
+        "bucket": "sr-documentation-media",
+        "verified": true,
+        "key": "manual/tecnico-inicio-servicio/v1/tecnico-inicio-servicio-v1.mp4",
+        "url": "https://pub-2559f81105d04a23a042fba8f4f13697.r2.dev/manual/tecnico-inicio-servicio/v1/tecnico-inicio-servicio-v1.mp4"
+      },
+      "mintlify": {
+        "path": "operacion/inicio-servicio",
+        "status": "merged_pending_deploy",
+        "pullRequest": "https://github.com/savelasquezs/docs/pull/28",
+        "commit": "e0b483dfd37d60b190588bdffdc95746fbec75fd"
+      }
     },
     {
       "order": 12,
