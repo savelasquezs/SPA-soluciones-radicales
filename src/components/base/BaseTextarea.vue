@@ -22,7 +22,6 @@ const emit = defineEmits<{ 'update:modelValue': [value: string]; blur: [] }>()
 
 <template>
   <BaseField
-    v-slot="{ describedBy }"
     :name="name"
     :label="label"
     :required="required"
@@ -30,20 +29,23 @@ const emit = defineEmits<{ 'update:modelValue': [value: string]; blur: [] }>()
     :error="error"
     :disabled="disabled"
   >
-    <textarea
-      :id="name"
-      :name="name"
-      :rows="rows"
-      :maxlength="maxlength"
-      :value="modelValue"
-      :required="required"
-      :disabled="disabled"
-      :readonly="readonly"
-      :aria-invalid="Boolean(error)"
-      :aria-describedby="describedBy"
-      @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
-      @blur="emit('blur')"
-    ></textarea>
+    <template v-if="$slots.label" #label><slot name="label" /></template>
+    <template #default="{ describedBy }">
+      <textarea
+        :id="name"
+        :name="name"
+        :rows="rows"
+        :maxlength="maxlength"
+        :value="modelValue"
+        :required="required"
+        :disabled="disabled"
+        :readonly="readonly"
+        :aria-invalid="Boolean(error)"
+        :aria-describedby="describedBy"
+        @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
+        @blur="emit('blur')"
+      ></textarea>
+    </template>
   </BaseField>
 </template>
 

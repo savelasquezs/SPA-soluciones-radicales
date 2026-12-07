@@ -215,7 +215,7 @@ La configuración de plantillas, la prueba sintética, la generación oficial y 
 - Una captura de la cámara integrada o nativa abre el editor con las opciones de dibujar, recortar, repetir y guardar. Solo se adjunta la versión confirmada. La cámara integrada permite guardar y tomar otra. Las fotos adjuntas se ven como miniaturas con visor.
 - La persistencia de fotografías funciona mediante cola local e identificadores de medio; la sincronización por archivo no debe perder los restantes ni reiniciar un envío ya confirmado.
 
-- Al confirmar una foto del criterio se abre la observación, que es obligatoria para guardar la evidencia. El hallazgo se crea al guardar el criterio. En la visita posterior, **Ver hallazgo anterior** abre un diálogo con la descripción, las fotos y las opciones de revisión. **Resuelto** pide confirmación antes de retirar el enlace.
+- **Fotos y observación** abre los dos campos del criterio. La observación es obligatoria si hay fotos. **Guardar** pliega el bloque cuando el cambio se conserva en el dispositivo o se sincroniza. El hallazgo se crea al guardar el criterio evaluado con fotos. En la visita posterior, **Ver hallazgo anterior** abre un diálogo con la descripción, las fotos y las opciones de revisión. **Resuelto** pide confirmación antes de retirar el enlace.
 
 ## Ejecución móvil del Técnico (navegación guiada)
 

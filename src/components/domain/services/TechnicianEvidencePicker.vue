@@ -15,7 +15,8 @@ const props = withDefaults(defineProps<{
   disabled?: boolean
   error?: string
   max?: number
-}>(), { required: false, disabled: false, error: undefined, max: 10 })
+  showSelectionCount?: boolean
+}>(), { required: false, disabled: false, error: undefined, max: 10, showSelectionCount: true })
 
 const emit = defineEmits<{ 'update:modelValue': [files: File[]] }>()
 const cameraInput = ref<HTMLInputElement | null>(null)
@@ -194,52 +195,55 @@ function closeCamera(): void {
 </script>
 
 <template>
-  <BaseField v-slot="{ describedBy }" :name="name" :label="label" :required="required" :error="error" :disabled="disabled">
-    <div class="evidence-picker" :class="{ 'evidence-picker--invalid': error }">
-      <div class="evidence-picker__actions">
-        <BaseButton size="compact" variant="secondary" :disabled="disabled || modelValue.length >= max" @click="openCamera">
-          <Camera :size="18" aria-hidden="true" />Tomar foto
-        </BaseButton>
-        <BaseButton size="compact" variant="secondary" :disabled="disabled || modelValue.length >= max" @click="galleryInput?.click()">
-          <Images :size="18" aria-hidden="true" />Subir foto
-        </BaseButton>
+  <BaseField :name="name" :label="label" :required="required" :error="error" :disabled="disabled">
+    <template v-if="$slots.label" #label><slot name="label" /></template>
+    <template #default="{ describedBy }">
+      <div class="evidence-picker" :class="{ 'evidence-picker--invalid': error }">
+        <div class="evidence-picker__actions">
+          <BaseButton size="compact" variant="secondary" :disabled="disabled || modelValue.length >= max" @click="openCamera">
+            <Camera :size="18" aria-hidden="true" />Tomar foto
+          </BaseButton>
+          <BaseButton size="compact" variant="secondary" :disabled="disabled || modelValue.length >= max" @click="galleryInput?.click()">
+            <Images :size="18" aria-hidden="true" />Subir foto
+          </BaseButton>
+        </div>
+        <span v-if="showSelectionCount || !modelValue.length">{{ modelValue.length ? `${modelValue.length} de ${max} seleccionadas` : 'JPG, PNG o WebP · hasta 10 MB cada una' }}</span>
+        <input
+          :id="name"
+          ref="cameraInput"
+          class="evidence-picker__input"
+          type="file"
+          :name="name"
+          accept="image/*"
+          capture="environment"
+          :disabled="disabled"
+          :aria-invalid="Boolean(error)"
+          :aria-describedby="describedBy"
+          @change="reviewNativeCapture"
+        />
+        <input
+          :id="`${name}-gallery`"
+          ref="galleryInput"
+          class="evidence-picker__input"
+          type="file"
+          :name="`${name}-gallery`"
+          accept="image/*"
+          multiple
+          :disabled="disabled"
+          :aria-invalid="Boolean(error)"
+          :aria-describedby="describedBy"
+          @change="selectFromGallery"
+        />
+        <ul v-if="modelValue.length" class="evidence-picker__previews">
+          <li v-for="(file, index) in modelValue" :key="fileKey(file)">
+            <button type="button" class="evidence-picker__preview" :aria-label="`Ver fotografía ${index + 1}`" @click="openViewer(index)">
+              <img :src="previewUrl(file)" :alt="`Fotografía ${index + 1}`" />
+            </button>
+            <BaseIconButton label="Quitar evidencia" size="small" :disabled="disabled" @click="remove(index)"><X :size="17" /></BaseIconButton>
+          </li>
+        </ul>
       </div>
-      <span>{{ modelValue.length ? `${modelValue.length} de ${max} seleccionadas` : 'JPG, PNG o WebP · hasta 10 MB cada una' }}</span>
-      <input
-        :id="name"
-        ref="cameraInput"
-        class="evidence-picker__input"
-        type="file"
-        :name="name"
-        accept="image/*"
-        capture="environment"
-        :disabled="disabled"
-        :aria-invalid="Boolean(error)"
-        :aria-describedby="describedBy"
-        @change="reviewNativeCapture"
-      />
-      <input
-        :id="`${name}-gallery`"
-        ref="galleryInput"
-        class="evidence-picker__input"
-        type="file"
-        :name="`${name}-gallery`"
-        accept="image/*"
-        multiple
-        :disabled="disabled"
-        :aria-invalid="Boolean(error)"
-        :aria-describedby="describedBy"
-        @change="selectFromGallery"
-      />
-      <ul v-if="modelValue.length" class="evidence-picker__previews">
-        <li v-for="(file, index) in modelValue" :key="fileKey(file)">
-          <button type="button" class="evidence-picker__preview" :aria-label="`Ver fotografía ${index + 1}`" @click="openViewer(index)">
-            <img :src="previewUrl(file)" :alt="`Fotografía ${index + 1}`" />
-          </button>
-          <BaseIconButton label="Quitar evidencia" size="small" :disabled="disabled" @click="remove(index)"><X :size="17" /></BaseIconButton>
-        </li>
-      </ul>
-    </div>
+    </template>
   </BaseField>
 
   <BaseDialog v-model="viewerOpen" title="Fotografía" size="compact">

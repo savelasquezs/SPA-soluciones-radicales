@@ -7,20 +7,26 @@ function key(actorId: string, serviceId: string, areaId: string, kind: string, i
   return `technician-work:${actorId}:${serviceId}:${areaId}:${kind}:${itemId}`
 }
 
-export async function loadCriterionNotes(actorId: string, serviceId: string, areaId: string, ids: string[]): Promise<Record<string, string>> {
-  const db = await database()
-  const values = await Promise.all(ids.map(async id => {
-    const value = await db.get('drafts', key(actorId, serviceId, areaId, 'criterion', id)) as { note?: string } | undefined
-    return [id, typeof value?.note === 'string' ? value.note : ''] as const
-  }))
-  return Object.fromEntries(values.filter(([, note]) => note))
+interface CriterionWorkDraft {
+  note: string
+  photos: File[]
+  retainedPaths?: string[]
 }
 
-export async function saveCriterionNote(actorId: string, serviceId: string, areaId: string, id: string, note: string, photos: File[] = []): Promise<void> {
+export async function loadCriterionDrafts(actorId: string, serviceId: string, areaId: string, ids: string[]): Promise<Record<string, CriterionWorkDraft>> {
+  const db = await database()
+  const values = await Promise.all(ids.map(async id => {
+    const value = await db.get('drafts', key(actorId, serviceId, areaId, 'criterion', id)) as CriterionWorkDraft | undefined
+    return value ? [[id, value] as const] : []
+  }))
+  return Object.fromEntries(values.flat())
+}
+
+export async function saveCriterionNote(actorId: string, serviceId: string, areaId: string, id: string, note: string, photos: File[] = [], retainedPaths?: string[]): Promise<void> {
   const db = await database()
   const storageKey = key(actorId, serviceId, areaId, 'criterion', id)
-  if (!note && !photos.length) await db.delete('drafts', storageKey)
-  else await db.put('drafts', { note: note.slice(0, 2_000), photos: [...photos] }, storageKey)
+  if (!note && !photos.length && !retainedPaths) await db.delete('drafts', storageKey)
+  else await db.put('drafts', { note: note.slice(0, 2_000), photos: [...photos], retainedPaths }, storageKey)
 }
 
 export interface AreaAccessDraft { description: string; photos: File[] }
@@ -38,10 +44,6 @@ export async function clearAreaAccessDraft(actorId: string, serviceId: string, a
 }
 
 export async function loadCriterionPhotos(actorId: string, serviceId: string, areaId: string, ids: string[]): Promise<Record<string, File[]>> {
-  const db = await database()
-  const values = await Promise.all(ids.map(async id => {
-    const value = await db.get('drafts', key(actorId, serviceId, areaId, 'criterion', id)) as { photos?: File[] } | undefined
-    return [id, value?.photos ?? []] as const
-  }))
-  return Object.fromEntries(values.filter(([, photos]) => photos.length))
+  const drafts = await loadCriterionDrafts(actorId, serviceId, areaId, ids)
+  return Object.fromEntries(Object.entries(drafts).flatMap(([id, draft]) => draft.photos?.length ? [[id, draft.photos]] : []))
 }

@@ -16,10 +16,11 @@ import TechnicianSiteAreaDialog from '@/components/domain/services/TechnicianSit
 import '@/components/domain/services/services.css'
 import { nextTechnicianRouteStep, orderedTechnicianAreas, technicianAreaIssues, technicianAreaResolved, type TechnicianAreaIssue } from '@/helpers/technicianServices'
 import { useTechnicianServicesStore } from '@/stores/technicianServices'
-import { clearAreaAccessDraft, loadAreaAccessDraft, loadCriterionNotes, loadCriterionPhotos, saveAreaAccessDraft, saveCriterionNote, type AreaAccessDraft } from '@/services/technicianWorkDraftService'
+import { clearAreaAccessDraft, loadAreaAccessDraft, loadCriterionDrafts, saveAreaAccessDraft, saveCriterionNote, type AreaAccessDraft } from '@/services/technicianWorkDraftService'
 import type { MipEvaluation, TechnicianArea, TechnicianAreaAccessMutation, TechnicianCriterionEvaluationMutation, TechnicianDeviceCreationInput, TechnicianDeviceCreationMutation, TechnicianDeviceReviewInput, TechnicianDeviceReviewMutation, TechnicianFindingCreateMutation, TechnicianFindingStatusInput, TechnicianFindingStatusMutation } from '@/types/technicianServices'
 
 type AreaTab = 'CRITERIA' | 'POINTS'
+type CriterionDraft = { evaluation: MipEvaluation | null; observation: string; files: File[]; retainedPaths?: string[] }
 
 const route = useRoute()
 const router = useRouter()
@@ -39,12 +40,10 @@ const newAreaOpen = ref(false)
 const newDeviceSaving = ref(false)
 const openDeviceId = ref('')
 const findingSavingId = ref('')
-const drafts = ref<Record<string, { evaluation: MipEvaluation | null; observation: string; files: File[] }>>({})
+const drafts = ref<Record<string, CriterionDraft>>({})
 const deviceDrafts = ref<Record<string, { input: TechnicianDeviceReviewInput; photo: File | null }>>({})
 const accessDraft = ref<{ areaId: string; withoutAccess: boolean; description: string; photos: File[] } | null>(null)
 const restoredAccessDraft = ref<AreaAccessDraft | null>(null)
-const unratedPhotos = ref<Record<string, File[]>>({})
-const unratedDrafts = ref<Record<string, string>>({})
 const validationTarget = ref('')
 const bulkSaving = ref(false)
 const bulkMessage = ref('')
@@ -107,17 +106,17 @@ async function restoreDrafts(areaId: string): Promise<void> {
   const area = orderedAreas.value.find(item => item.id === areaId)
   const actorId = currentCache.value?.actorId
   if (!area || !actorId) return
-  const [notes, access, photos] = await Promise.all([
-    loadCriterionNotes(actorId, serviceId.value, areaId, area.criterios.map(item => item.id)),
+  const [stored, access] = await Promise.all([
+    loadCriterionDrafts(actorId, serviceId.value, areaId, area.criterios.map(item => item.id)),
     loadAreaAccessDraft(actorId, serviceId.value, areaId),
-    loadCriterionPhotos(actorId, serviceId.value, areaId, area.criterios.map(item => item.id)),
   ])
   if (areaId !== routeAreaId.value) return
-  unratedDrafts.value = notes
-  unratedPhotos.value = photos
   restoredAccessDraft.value = access
-  drafts.value = Object.fromEntries(area.criterios.filter(item => item.id in notes || item.id in photos)
-    .map(item => [item.id, { evaluation: item.evaluacion, observation: notes[item.id] ?? item.observacion ?? '', files: photos[item.id] ?? [] }]))
+  drafts.value = Object.fromEntries(area.criterios.flatMap(item => {
+    const draft = stored[item.id]
+    return draft ? [[item.id, { evaluation: item.evaluacion, observation: draft.note ?? item.observacion ?? '',
+      files: draft.photos ?? [], retainedPaths: draft.retainedPaths }]] : []
+  }))
 }
 
 async function revealRequested(): Promise<void> {
@@ -167,8 +166,9 @@ async function markPendingAsCompliant(): Promise<void> {
   try {
     for (const criterion of currentArea.value.criterios.filter(item => !item.evaluacion)) {
       if (criterionMutation(criterion.id)?.status === 'CONFLICT') continue
-      const note = drafts.value[criterion.id]?.observation ?? unratedDrafts.value[criterion.id] ?? criterion.observacion ?? ''
-      if (await saveCriterion(criterion.id, 'C', note, [], undefined, true)) marked += 1
+      const draft = drafts.value[criterion.id]
+      const note = draft?.observation ?? criterion.observacion ?? ''
+      if (await saveCriterion(criterion.id, 'C', note, draft?.files ?? [], draft?.retainedPaths, true)) marked += 1
     }
     if (marked) {
       await nextTick()
@@ -391,56 +391,60 @@ async function saveAccess(withoutAccess: boolean, description: string, photos: F
   return saved
 }
 
-function trackCriterionDraft(criterionId: string, evaluation: MipEvaluation | null, observation: string, files: File[] = []): void {
-  drafts.value = { ...drafts.value, [criterionId]: { evaluation, observation, files } }
-  unratedPhotos.value = { ...unratedPhotos.value, [criterionId]: files }
+function trackCriterionDraft(criterionId: string, evaluation: MipEvaluation | null, observation: string, files: File[], retainedPaths?: string[]): void {
+  drafts.value = { ...drafts.value, [criterionId]: { evaluation, observation, files, retainedPaths } }
   if (evaluation && validationTarget.value === criterionId) validationTarget.value = ''
-  unratedDrafts.value = { ...unratedDrafts.value, [criterionId]: observation }
   const actorId = currentCache.value?.actorId
   const areaId = currentArea.value?.id
   const visitId = serviceId.value
   if (!actorId || !areaId) return
   const previous = localDraftQueue.get(criterionId) ?? Promise.resolve()
-  const task = previous.catch(() => {}).then(() => saveCriterionNote(actorId, visitId, areaId, criterionId, observation, files))
+  const task = previous.catch(() => {}).then(() => saveCriterionNote(actorId, visitId, areaId, criterionId, observation, files, retainedPaths))
   localDraftQueue.set(criterionId, task)
   void task.catch(() => { saveError.value = 'No fue posible conservar una observación en este celular.' })
 }
 
-function clearCriterionDraft(criterionId: string, expected?: { evaluation: MipEvaluation; observation: string; files: File[] }): void {
+function clearCriterionDraft(criterionId: string, expected?: CriterionDraft): void {
   const current = drafts.value[criterionId]
-  if (!current || (expected && (current.evaluation !== expected.evaluation || current.observation.trim() !== expected.observation
-    || current.files.length !== expected.files.length || current.files.some((file, index) => file !== expected.files[index])))) return
+  if (!current) return
+  if (expected) {
+    const photosChanged = current.files.length !== expected.files.length
+      || current.files.some((file, index) => file !== expected.files[index])
+    const retainedPathsChanged = current.retainedPaths && (current.retainedPaths.length !== expected.retainedPaths?.length
+      || current.retainedPaths.some((path, index) => path !== expected.retainedPaths?.[index]))
+    if (current.evaluation !== expected.evaluation || current.observation.trim() !== expected.observation
+      || photosChanged || retainedPathsChanged) return
+  }
   const next = { ...drafts.value }
   delete next[criterionId]
   drafts.value = next
 }
 
-async function saveCriterion(criterionId: string, evaluation: MipEvaluation, observation: string, files: File[] = [], retainedEvidenceStoragePaths?: string[], deferSync = false): Promise<boolean> {
+async function saveCriterion(criterionId: string, evaluation: MipEvaluation | null, observation: string, files: File[] = [], retainedEvidenceStoragePaths?: string[], deferSync = false): Promise<boolean> {
   if (!currentArea.value) return false
   const areaId = currentArea.value.id
-  const expected = { evaluation, observation: observation.trim(), files: [...files] }
+  const visitId = serviceId.value
+  const actorId = currentCache.value?.actorId
+  if (!evaluation) {
+    if (!actorId) return false
+    trackCriterionDraft(criterionId, null, observation, files, drafts.value[criterionId]?.retainedPaths)
+    return localDraftQueue.get(criterionId)?.then(() => true, () => false) ?? false
+  }
+  const expected = { evaluation, observation: observation.trim(), files: [...files], retainedPaths: retainedEvidenceStoragePaths }
   const previous = saveQueue.get(criterionId) ?? Promise.resolve(true)
   const task = previous.then(async () => {
     saveError.value = ''
     try {
-      const result = await services.applyCriterionEvaluation(serviceId.value, areaId, criterionId, expected.evaluation, expected.observation, files, retainedEvidenceStoragePaths, deferSync, true)
+      const result = await services.applyCriterionEvaluation(visitId, areaId, criterionId, expected.evaluation, expected.observation, files, retainedEvidenceStoragePaths, deferSync, true)
       if (result === 'conflict') return false
       const acknowledged = drafts.value[criterionId]
       clearCriterionDraft(criterionId, expected)
       if (acknowledged && drafts.value[criterionId]) return true
-      unratedPhotos.value = { ...unratedPhotos.value,
-        [criterionId]: (unratedPhotos.value[criterionId] ?? []).filter(file => !expected.files.includes(file)) }
-      const actorId = currentCache.value?.actorId
       if (actorId) {
         await (localDraftQueue.get(criterionId) ?? Promise.resolve())
-        await saveCriterionNote(actorId, serviceId.value, areaId, criterionId, '')
+        await saveCriterionNote(actorId, visitId, areaId, criterionId, '')
       }
-      if (currentArea.value?.id === areaId) {
-        const updated = { ...unratedDrafts.value }
-        delete updated[criterionId]
-        unratedDrafts.value = updated
-        if (validationTarget.value === criterionId) validationTarget.value = ''
-      }
+      if (currentArea.value?.id === areaId && validationTarget.value === criterionId) validationTarget.value = ''
       return true
     } catch (failure) {
       saveError.value = failure instanceof Error ? failure.message : 'No fue posible guardar la evaluación.'
@@ -509,7 +513,7 @@ async function flushDrafts(): Promise<boolean> {
         saveError.value = 'Escribe una observación para guardar las fotos del criterio.'
         return false
       }
-      if (!await saveCriterion(criterionId, draft.evaluation, draft.observation, draft.files)) return false
+      if (!await saveCriterion(criterionId, draft.evaluation, draft.observation, draft.files, draft.retainedPaths)) return false
     }
     if (deviceSaveQueue.size) await Promise.all(deviceSaveQueue.values())
     for (const [serviceDeviceId, draft] of Object.entries(deviceDrafts.value)) {
@@ -646,7 +650,7 @@ async function retryDevice(serviceDeviceId: string): Promise<void> {
         <header class="workspace-panel__actions"><div><h2 id="criteria-title">Criterios</h2><p>{{ currentArea.criterios.length - pendingCriteria }} de {{ currentArea.criterios.length }} completados</p></div>
         </header>
         <div class="criteria-list"><div v-for="criterion in currentArea.criterios" :id="`area-item-${criterion.id}`" :key="criterion.id">
-          <TechnicianCriterionEditor :service-id="serviceId" :actor-id="currentCache?.actorId" :draft-files="unratedPhotos[criterion.id]" :protected-paths="protectedPhotoPaths" :criterion="criterion" :mutation="criterionMutation(criterion.id)" :draft-text="unratedDrafts[criterion.id]" :validation-error="activeIssue?.id === criterion.id ? activeIssue.message : ''" :editable="canEditRoute" :syncing="syncing" @draft="(evaluation, observation, files) => trackCriterionDraft(criterion.id, evaluation, observation, files)" @save="(evaluation, observation, files, retainedPaths, done) => saveCriterion(criterion.id, evaluation, observation, files, retainedPaths).then(done)" @use-remote="useRemoteCriterion(criterion.id)" @retry="retryCriterion(criterion.id)">
+          <TechnicianCriterionEditor :service-id="serviceId" :actor-id="currentCache?.actorId" :draft-files="drafts[criterion.id]?.files" :draft-paths="drafts[criterion.id]?.retainedPaths" :protected-paths="protectedPhotoPaths" :criterion="criterion" :mutation="criterionMutation(criterion.id)" :draft-text="drafts[criterion.id]?.observation" :validation-error="activeIssue?.id === criterion.id ? activeIssue.message : ''" :editable="canEditRoute" :syncing="syncing" @draft="(evaluation, observation, files, retainedPaths) => trackCriterionDraft(criterion.id, evaluation, observation, files, retainedPaths)" @save="(evaluation, observation, files, retainedPaths, done) => saveCriterion(criterion.id, evaluation, observation, files, retainedPaths).then(done)" @use-remote="useRemoteCriterion(criterion.id)" @retry="retryCriterion(criterion.id)">
             <div class="criterion-findings">
               <div v-for="finding in reviewableFindings.filter(item => item.criterioId === criterion.criterioId)" :id="`area-item-${finding.id}`" :key="finding.id">
                 <TechnicianFindingCard :finding="finding" :current-service-id="serviceId" :actor-id="currentCache?.actorId" :mutation="findingMutation(finding.id)" :focus-pending="validationTarget === finding.id" :editable="canEditRoute" :saving="findingSavingId === finding.id" @status="(input, files, done) => saveFindingStatus(finding.id, input, files, done)" @use-remote="useRemoteFinding(finding.id)" @retry="retryFinding(finding.id)" />

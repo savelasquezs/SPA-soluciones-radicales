@@ -225,6 +225,11 @@ async function selectArea(page: Page, name: 'Cocina' | 'Bodega') {
   await page.getByRole('dialog', { name: 'Cambiar de área' }).getByRole('button', { name: new RegExp(name) }).click()
 }
 
+async function openCriterionDetails(criterion: ReturnType<Page['locator']>) {
+  const toggle = criterion.getByRole('button', { name: 'Fotos y observación', exact: true })
+  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()
+}
+
 test('technician can open and start a reinforcement without a full MIP route or report', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const api = await setup(page, false, false, 'PROGRAMADO', 'REFUERZO')
@@ -305,12 +310,16 @@ test('technician prepares and starts the service from a mobile-first read-only s
   await expect(page.getByRole('button', { name: /^Cambiar área/ })).toBeVisible()
   await selectArea(page, 'Cocina')
   await expect(page.getByRole('button', { name: /^Cambiar área/ })).toBeVisible()
-  await page.getByRole('button', { name: /Observación/ }).click()
+  await page.getByRole('button', { name: 'Fotos y observación', exact: true }).click()
   await page.getByLabel('Observación').fill('Limpieza parcial')
   await page.getByRole('button', { name: 'Cumple parcialmente' }).click()
+  const details = page.getByRole('button', { name: 'Fotos y observación', exact: true }).first()
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click()
+  await expect(details).toHaveAttribute('aria-expanded', 'false')
   await expect(page.locator('[aria-label="Guardado"]')).toBeVisible()
   expect(api.evaluations).toHaveLength(1)
   expect(api.evaluations[0]).toMatchObject({ evaluation: 'CP', observation: 'Limpieza parcial', version: 1 })
+  await details.click()
   await page.getByLabel('Observación').fill('Limpieza parcial actualizada')
   await selectArea(page, 'Bodega')
   await expect(page.getByRole('button', { name: /^Cambiar área/ })).toHaveAccessibleName('Cambiar área: Bodega')
@@ -389,13 +398,18 @@ test('an offline criterion evaluation survives reload in the shared outbox', asy
     Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false })
     window.dispatchEvent(new Event('offline'))
   })
-  await page.getByRole('button', { name: /Observación/ }).click()
+  await page.getByRole('button', { name: 'Fotos y observación', exact: true }).click()
   await page.getByLabel('Observación').fill('Requiere limpieza')
+  const toggle = page.getByRole('button', { name: 'Fotos y observación', exact: true }).first()
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await page.getByRole('button', { name: 'No cumple' }).click()
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click()
   await expect(page.getByText('Guardado local', { exact: true })).toBeVisible()
   await page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }))
   await page.reload()
   await expect(page.getByRole('button', { name: 'No cumple' })).toHaveAttribute('aria-pressed', 'true')
+  await toggle.click()
   await expect(page.getByLabel('Observación')).toHaveValue('Requiere limpieza')
   expect(api.evaluations).toHaveLength(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
@@ -498,25 +512,31 @@ test('criterion photos require an observation and survive offline reload before 
   await expect(criterion.getByRole('status', { name: 'Guardado' })).toBeVisible()
 
   await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }))
-  await criterion.getByRole('button', { name: 'Fotos · 0/5' }).click()
+  await openCriterionDetails(criterion)
   const photo = await evidencePhoto(page)
   await criterion.locator('input[type="file"]:not([capture])').setInputFiles([photo, { ...photo, name: 'segunda.png' }])
   await expect(criterion.getByRole('textbox', { name: 'Observación', exact: true })).toBeVisible()
+  await expect(criterion.getByText('Observación', { exact: true })).toHaveCount(1)
+  await expect(criterion.locator('label').filter({ hasText: 'Fotos del criterio' })).toHaveCount(1)
   await expect(criterion.getByText('Escribe una observación para guardar las fotos.')).toBeVisible()
-  await expect(criterion.getByRole('button', { name: 'Guardar fotos pendientes' })).toBeDisabled()
+  await expect(criterion.getByRole('button', { name: 'Guardar' })).toBeDisabled()
   expect(api.evaluations).toHaveLength(1)
 
   await page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }))
   await page.reload()
-  await expect(criterion.getByRole('button', { name: 'Fotos · 2/5' })).toBeVisible()
+  await expect(criterion.locator('.criterion-photo-count').filter({ hasText: '2/5' })).toBeVisible()
   await expect(criterion.getByText('Escribe una observación para guardar las fotos.')).toBeVisible()
   await criterion.getByRole('textbox', { name: 'Observación', exact: true }).fill('Abertura junto al muro')
-  await criterion.getByRole('textbox', { name: 'Observación', exact: true }).press('Tab')
+  await criterion.getByRole('button', { name: 'Guardar', exact: true }).click()
   await expect(criterion.getByText('Guardado local', { exact: true })).toBeVisible()
+  await expect(criterion.getByRole('button', { name: 'Fotos y observación' })).toHaveAttribute('aria-expanded', 'false')
   await expect(page.getByRole('button', { name: 'Ver hallazgo anterior' })).toHaveCount(0)
+  await openCriterionDetails(criterion)
+  await expect(criterion.locator('.criterion-photo-count')).toHaveText('2/5')
   await page.reload()
+  await openCriterionDetails(criterion)
   await expect(criterion.getByRole('textbox', { name: 'Observación', exact: true })).toHaveValue('Abertura junto al muro')
-  await expect(criterion.getByRole('button', { name: 'Fotos · 2/5' })).toBeVisible()
+  await expect(criterion.locator('.criterion-photo-count').filter({ hasText: '2/5' })).toBeVisible()
 })
 
 test('resolving a prior finding requires confirmation and removes it after an offline reload', async ({ page }) => {
@@ -686,7 +706,7 @@ test('the mobile guided flow highlights pending criteria and points without rest
   await page.goto(`/servicios/${ids.service}/trabajo`)
   await page.getByRole('button', { name: 'Iniciar servicio' }).click()
   const criteria = page.locator('.workspace-panel[aria-labelledby="criteria-title"]')
-  await criteria.getByRole('button', { name: /Observación/ }).click()
+  await criteria.getByRole('button', { name: 'Fotos y observación', exact: true }).click()
   await criteria.getByLabel('Observación').fill('Requiere revisar')
   await criteria.getByRole('button', { name: 'Siguiente: Puestos' }).click()
   await expect(criteria.getByText('Debes evaluar este criterio para continuar.')).toBeVisible()
@@ -745,7 +765,7 @@ test('a technician can crop and draw on a photo in the mobile preview before sav
   await page.goto(`/servicios/${ids.service}/trabajo`)
   await page.getByRole('button', { name: 'Iniciar servicio' }).click()
   const criteria = page.locator('.workspace-panel[aria-labelledby="criteria-title"]')
-  await criteria.getByRole('button', { name: /Fotos/ }).click()
+  await criteria.getByRole('button', { name: 'Fotos y observación', exact: true }).click()
   const png = await page.evaluate(() => {
     const canvas = document.createElement('canvas')
     canvas.width = 240
@@ -865,7 +885,7 @@ test('a camera capture can be discarded or saved once with its crop and annotati
   await page.goto(`/servicios/${ids.service}/trabajo`)
   await page.getByRole('button', { name: 'Iniciar servicio' }).click()
   const criterion = page.locator('.criterion-card').first()
-  await criterion.getByRole('button', { name: 'Fotos · 0/5' }).click()
+  await openCriterionDetails(criterion)
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),
     criterion.getByRole('button', { name: 'Tomar foto' }).click(),
@@ -875,7 +895,7 @@ test('a camera capture can be discarded or saved once with its crop and annotati
   const review = page.getByRole('dialog', { name: 'Revisar fotografía' })
   await expect(review.getByRole('button', { name: 'Guardar foto' })).toBeEnabled()
   await review.getByRole('button', { name: 'Cerrar', exact: true }).click()
-  await expect(criterion.getByRole('button', { name: 'Fotos · 0/5' })).toBeVisible()
+  await expect(criterion.locator('.criterion-photo-count').filter({ hasText: '0/5' })).toBeVisible()
 
   await criterion.locator('input[capture]').setInputFiles(photo)
   const canvas = review.getByLabel('Fotografía para editar')
@@ -893,7 +913,7 @@ test('a camera capture can be discarded or saved once with its crop and annotati
   await review.getByRole('button', { name: 'Guardar foto' }).click()
 
   await expect(review).toBeHidden()
-  await expect(criterion.getByRole('button', { name: 'Fotos · 1/5' })).toBeVisible()
+  await expect(criterion.locator('.criterion-photo-count').filter({ hasText: '1/5' })).toBeVisible()
   await expect(criterion.getByRole('button', { name: 'Ver fotografía 2' })).toHaveCount(0)
   const saved = await criterion.getByRole('img', { name: 'Fotografía 1' }).evaluate(async image => {
     const photo = image as HTMLImageElement
@@ -931,13 +951,13 @@ test('criterion evidence requests a single linked finding with the same stored p
   await page.goto(`/servicios/${ids.service}/trabajo`)
   await page.getByRole('button', { name: 'Iniciar servicio' }).click()
   const criterion = page.locator('.criterion-card').first()
-  await criterion.getByRole('button', { name: 'Fotos · 0/5' }).click()
+  await openCriterionDetails(criterion)
   await criterion.locator('input[type="file"]:not([capture])').setInputFiles(await evidencePhoto(page))
   await criterion.getByRole('button', { name: 'No cumple', exact: true }).click()
   await expect(criterion.getByText('Escribe una observación para guardar las fotos.')).toBeVisible()
   expect(evaluations).toHaveLength(0)
   await criterion.getByRole('textbox', { name: 'Observación', exact: true }).fill('Hallazgo registrado desde el criterio')
-  await criterion.getByRole('textbox', { name: 'Observación', exact: true }).press('Tab')
+  await criterion.getByRole('button', { name: 'Guardar', exact: true }).click()
   await expect.poll(() => evaluations.length).toBe(1)
   expect(evaluations[0]).toMatchObject({ observation: 'Hallazgo registrado desde el criterio', trackFinding: true, evidenceStoragePaths: [path] })
   await expect(criterion.getByRole('status', { name: 'Guardado' })).toBeVisible()
