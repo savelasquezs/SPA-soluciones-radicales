@@ -5,6 +5,16 @@ import { loadClientSetup, saveClientSetup, type ClientSetupCheckpoint } from '@/
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationsStore } from '@/stores/notifications'
 
+export function clientSetupLocation(id: string, next: ClientSetupCheckpoint) {
+  const query = {
+    configurar: next.step,
+    vehiculos: next.step === 'sede' && next.manejaVehiculos ? '1' : undefined,
+  }
+  return next.siteId
+    ? { name: 'site-detail', params: { id, siteId: next.siteId }, query }
+    : { name: 'client-detail', params: { id }, query }
+}
+
 export function useClientSetup(clientId: Readonly<Ref<string>>) {
   const route = useRoute()
   const router = useRouter()
@@ -30,10 +40,7 @@ export function useClientSetup(clientId: Readonly<Ref<string>>) {
     busy.value = true
     try {
       await remember(next)
-      const query = { configurar: next.step }
-      const target = next.siteId
-        ? { name: 'site-detail', params: { id: clientId.value, siteId: next.siteId }, query }
-        : { ...clientLocation(), query }
+      const target = clientSetupLocation(clientId.value, next)
       if (route.query.configurar) await router.replace(target)
       else await router.push(target)
     } finally { busy.value = false }

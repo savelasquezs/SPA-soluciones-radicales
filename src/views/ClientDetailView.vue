@@ -76,7 +76,7 @@ watch(() => route.query.tab, value => {
 watch([guidedSite, loading], ([guided, pending]) => {
   if (!guided || pending || loadError.value) return
   if (sites.value.length) void reconcileFirstSite(sites.value)
-  else prepareSiteCreate()
+  else prepareSiteCreate(route.query.vehiculos === '1')
 })
 
 async function load(): Promise<void> {
@@ -106,11 +106,11 @@ function openClientEdit(): void {
   clientFormOpen.value = true
 }
 
-function prepareSiteCreate(): void {
+function prepareSiteCreate(manejaVehiculos = false): void {
   void loadSiteTemplates()
   siteFormMode.value = 'create'
   editingSiteId.value = null
-  siteForm.value = blankSite()
+  siteForm.value = { ...blankSite(), manejaVehiculos }
   sitePlanFile.value = null
   pendingPlanPath = null
 }
@@ -366,7 +366,7 @@ function formatDate(value: string): string { return new Intl.DateTimeFormat('es-
         :area-templates="siteTemplates" :area-templates-loading="siteTemplatesLoading" @submit="saveSite"
         @invalid="notifications.show('Revisa los campos marcados.', 'error')" @file-selected="selectSiteFile" />
       <div class="header-actions">
-        <BaseButton variant="secondary" :disabled="saving || setupBusy" @click="setup.pause({ step: 'sede' })">Salir</BaseButton>
+        <BaseButton variant="secondary" :disabled="saving || setupBusy" @click="setup.pause({ step: 'sede', manejaVehiculos: siteForm.manejaVehiculos })">Salir</BaseButton>
         <BaseButton form="site-form" type="submit" :disabled="setupBusy" :loading="saving">{{ savePhaseLabel ?? 'Guardar sede y continuar' }}</BaseButton>
       </div>
     </section>

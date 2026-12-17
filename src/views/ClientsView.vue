@@ -15,11 +15,12 @@ import LoadingSkeleton from '@/components/base/LoadingSkeleton.vue'
 import ResponsiveTable from '@/components/base/ResponsiveTable.vue'
 import StatusBadge from '@/components/base/StatusBadge.vue'
 import WhatsAppPhoneLink from '@/components/base/WhatsAppPhoneLink.vue'
+import { clientSetupLocation } from '@/composables/useClientSetup'
 import { useFileSaveProgress } from '@/composables/useFileSaveProgress'
 import ClientForm from '@/components/domain/clients/ClientForm.vue'
 import { ApiClientError } from '@/services/apiService'
 import { getClient } from '@/services/clientsService'
-import { saveClientSetup } from '@/services/draftService'
+import { saveClientSetup, type ClientSetupCheckpoint } from '@/services/draftService'
 import { useAuthStore } from '@/stores/auth'
 import { useClientsStore } from '@/stores/clients'
 import { useNotificationsStore } from '@/stores/notifications'
@@ -37,6 +38,7 @@ const loadError = reactive<{ active: string | null; inactive: string | null }>({
 const search = ref('')
 const typeFilter = ref<'ALL' | ClientType>('ALL')
 const formOpen = ref(false)
+const firstSiteVehicles = ref(false)
 const formMode = ref<'create' | 'edit'>('create')
 const editingId = ref<string | null>(null)
 const saving = ref(false)
@@ -91,6 +93,7 @@ function openCreate(): void {
   formMode.value = 'create'
   editingId.value = null
   form.value = blankClient()
+  firstSiteVehicles.value = false
   formOpen.value = true
 }
 
@@ -113,14 +116,16 @@ async function save(): Promise<void> {
     formOpen.value = false
     notifications.show(formMode.value === 'create' ? 'Cliente creado correctamente.' : 'Cliente actualizado correctamente.', 'success')
     if (formMode.value === 'create') {
-      const step = saved.tipoCliente === 'NEGOCIO' ? 'sede' : 'servicio'
+      const setup: ClientSetupCheckpoint = saved.tipoCliente === 'NEGOCIO'
+        ? { step: 'sede', manejaVehiculos: firstSiteVehicles.value }
+        : { step: 'servicio' }
       const actorId = auth.profile?.id
       if (saved.activo && actorId) {
-        await saveClientSetup(actorId, saved.id, { step }).catch(() => {
+        await saveClientSetup(actorId, saved.id, setup).catch(() => {
           notifications.show('No se pudo guardar el avance de la guía en este navegador.', 'warning')
         })
       }
-      await router.push({ name: 'client-detail', params: { id: saved.id }, query: saved.activo ? { configurar: step } : {} })
+      await router.push(saved.activo ? clientSetupLocation(saved.id, setup) : { name: 'client-detail', params: { id: saved.id } })
     }
   } catch (error) {
     if (error instanceof ApiClientError && error.code === 'VERSION_CONFLICT' && editingId.value) {
@@ -246,7 +251,7 @@ function message(error: unknown, fallback: string): string {
     </ResponsiveTable>
 
     <BaseDialog :model-value="formOpen" :title="formMode === 'create' ? 'Nuevo cliente' : 'Editar cliente'" @update:model-value="!saving && (formOpen = $event)">
-      <ClientForm v-model="form" :mode="formMode" :saving="saving" @submit="save" @invalid="notifications.show('Revisa los campos marcados antes de guardar.', 'error')" />
+      <ClientForm v-model="form" v-model:first-site-vehicles="firstSiteVehicles" :mode="formMode" :saving="saving" @submit="save" @invalid="notifications.show('Revisa los campos marcados antes de guardar.', 'error')" />
       <template #footer><BaseButton variant="secondary" :disabled="saving" @click="formOpen = false">Cancelar</BaseButton><BaseButton type="submit" form="client-form" :loading="saving">{{ savePhaseLabel ?? (formMode === 'create' ? 'Crear cliente' : 'Guardar cambios') }}</BaseButton></template>
     </BaseDialog>
 

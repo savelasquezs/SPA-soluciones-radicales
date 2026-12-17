@@ -108,12 +108,15 @@ async function setup(page: Page, siteFailure?: 'validation' | 'lost-response') {
   return { sitePosts, areas, vehicles, clientPosts: () => clientPosts, planned: () => planned }
 }
 
-async function createBusiness(page: Page): Promise<void> {
+async function createBusiness(page: Page, withVehicles = false): Promise<void> {
   await page.goto('/clientes')
   await page.getByRole('button', { name: 'Nuevo cliente' }).click()
   const dialog = page.getByRole('dialog', { name: 'Nuevo cliente' })
   await dialog.getByLabel('Nombre / razón social').fill('Restaurante de prueba')
   await dialog.getByLabel('NIT').fill('900000999')
+  const vehicles = dialog.getByRole('checkbox', { name: 'La primera sede maneja vehículos' })
+  await expect(vehicles).not.toBeChecked()
+  if (withVehicles) await vehicles.check()
   await dialog.getByRole('button', { name: 'Crear cliente' }).click()
   await expect(page.getByRole('heading', { name: 'Primera sede' })).toBeVisible()
 }
@@ -129,9 +132,14 @@ async function fillSite(page: Page): Promise<void> {
 test('guía Negocio desde la plantilla hasta agendar en la sede creada', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const api = await setup(page, 'validation')
-  await createBusiness(page)
+  await createBusiness(page, true)
+  const siteVehicles = page.getByRole('checkbox', { name: 'Maneja vehículos' })
+  await expect(siteVehicles).toBeChecked()
+  await page.getByRole('button', { name: 'Salir', exact: true }).click()
+  await page.reload()
+  await page.getByRole('button', { name: 'Continuar configuración' }).click()
+  await expect(siteVehicles).toBeChecked()
   await fillSite(page)
-  await page.getByLabel('Maneja vehículos').check()
   await page.getByLabel('Plantilla de áreas').selectOption(ids.template)
   const save = page.getByRole('button', { name: 'Guardar sede y continuar' })
   await save.click()
@@ -171,7 +179,7 @@ test('guía Negocio desde la plantilla hasta agendar en la sede creada', async (
   expect(api.planned()?.sedeId).toBe(ids.site)
   expect(api.clientPosts()).toBe(1)
   expect(api.sitePosts).toHaveLength(2)
-  expect(api.sitePosts[1]).toMatchObject({ firstSiteOnly: true, areaTemplateId: ids.template })
+  expect(api.sitePosts[1]).toMatchObject({ firstSiteOnly: true, areaTemplateId: ids.template, manejaVehiculos: true })
   expect(api.areas.map(area => area.nombre)).toEqual(['Cocina', 'Patio', 'Bodega', 'Recepción'])
   expect(api.vehicles.map(vehicle => vehicle.placa)).toEqual(['ABC123', 'DEF456'])
   await page.goto(`/clientes/${ids.client}`)
@@ -184,6 +192,7 @@ test('guía Negocio desde la plantilla hasta agendar en la sede creada', async (
 test('recupera la sede ya guardada y omite vehículos sin habilitar', async ({ page }) => {
   const api = await setup(page, 'lost-response')
   await createBusiness(page)
+  await expect(page.getByRole('checkbox', { name: 'Maneja vehículos' })).not.toBeChecked()
   await fillSite(page)
   await page.getByRole('button', { name: 'Guardar sede y continuar' }).click()
   await page.getByRole('button', { name: 'Omitir áreas' }).click()
@@ -192,6 +201,7 @@ test('recupera la sede ya guardada y omite vehículos sin habilitar', async ({ p
   await page.getByRole('button', { name: 'Finalizar sin agendar' }).click()
   await expect(page).toHaveURL(new RegExp(`/sedes/${ids.site}$`))
   expect(api.sitePosts).toHaveLength(1)
+  expect(api.sitePosts[0]).toMatchObject({ manejaVehiculos: false })
   expect(api.planned()).toBeNull()
 })
 
@@ -207,6 +217,7 @@ test('Casa conserva la dirección y aísla el borrador del primer servicio', asy
   await page.getByRole('button', { name: 'Nuevo cliente' }).click()
   const dialog = page.getByRole('dialog', { name: 'Nuevo cliente' })
   await dialog.getByLabel('Tipo de cliente').selectOption('RESIDENCIAL')
+  await expect(dialog.getByRole('checkbox', { name: 'La primera sede maneja vehículos' })).toHaveCount(0)
   await dialog.getByRole('textbox', { name: 'Nombre', exact: true }).fill('Casa de prueba')
   await dialog.getByRole('textbox', { name: 'Celular', exact: true }).fill('3001234567')
   await dialog.getByRole('textbox', { name: 'Dirección', exact: true }).fill('Carrera 11 # 22-10')

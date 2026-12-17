@@ -33,7 +33,8 @@ export async function saveAdminServiceDraft(draft: AdminServiceDraft): Promise<v
 export async function clearAdminServiceDraft(actorId: string, context: string): Promise<void> { await (await draftDatabase()).delete('drafts',key(actorId,context)) }
 
 export type ClientSetupCheckpoint =
-  | { step: 'sede' | 'servicio'; siteId?: undefined }
+  | { step: 'sede'; siteId?: undefined; manejaVehiculos?: boolean }
+  | { step: 'servicio'; siteId?: undefined }
   | { step: 'areas' | 'vehiculos' | 'servicio'; siteId: string }
 
 const clientSetupKey = (actorId: string, clientId: string) => `client-setup:${actorId}:${clientId}`
