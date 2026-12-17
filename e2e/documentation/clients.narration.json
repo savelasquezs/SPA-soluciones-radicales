@@ -40,7 +40,7 @@
     },
     {
       "id": "business-created",
-      "text": "El Negocio aparece en la lista de Activos y queda disponible para agregar sus Sedes."
+      "text": "El sistema abre el formulario de la primera sede. Puedes configurarla ahora o volver a la lista de clientes activos."
     },
     {
       "id": "business-detail",
@@ -68,7 +68,7 @@
     },
     {
       "id": "home-created",
-      "text": "La Casa aparece en la lista con su celular y sin Sedes asociadas."
+      "text": "Puedes programar la primera visita con la dirección registrada o volver a la lista de clientes."
     },
     {
       "id": "home-whatsapp",

@@ -8,10 +8,22 @@ import { addInstantDays,scheduleFromRecord,serviceToDraft,draftToServiceInput,to
 vi.mock('@neon/functions',()=>({ attachDatabasePool:vi.fn<() => void>(),waitUntil:vi.fn<() => void>() }))
 const external=vi.hoisted(()=>({ mail:vi.fn<(input: MailInput) => Promise<string>>(),calendar:vi.fn<(input: import('../../functions/api/calendarClient').CalendarEventInput) => Promise<string>>() }))
 vi.mock('../../functions/api/google',()=>({ sendGmailMessage:external.mail,upsertCalendarEvent:external.calendar }))
+vi.mock('../../functions/api/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../functions/api/auth')>()
+  return {
+    ...actual,
+    verifyAuthorization: async (header: string | undefined) => {
+      const id = header?.replace(/^Bearer /, '') ?? ''
+      return { authUserId: `services-ci:${id}`, session: { email: `${id}@example.invalid`, iat: 1790000000, exp: 2200000000 } }
+    },
+  }
+})
+
 import { pool,transaction } from '../../functions/api/db'
 import { account, cashBalance, deliverCash, registerPayment, reviewPayment, voidDelivery } from '../../functions/api/finance/ledger'
 import { dashboardSnapshot } from '../../functions/api/dashboard/queries'
 import { ApiError } from '../../functions/api/auth'
+import app from '../../functions/api/app'
 import { cancelService,command,createService,editService,queueConfirmationEmail,rescheduleService,savePayment,updateUpcoming } from '../../functions/api/services/commands'
 import { getService,getUpcoming,listServices,listUpcoming,pendingCount,workspace } from '../../functions/api/services/queries'
 import { listTechnicianHistory } from '../../functions/api/technician-services/queries'
@@ -66,6 +78,38 @@ beforeEach(async()=>{
   external.mail.mockReset().mockImplementation(async(value: MailInput)=>{ await value.onDispatch?.(); return 'ci-message' })
 })
 afterAll(async()=>{ await pool.end() })
+
+describe('first business site · real PostgreSQL', () => {
+  it('creates one first site under concurrent requests and reserves additional sites for normal creation', async () => {
+    const first = await fixture(false)
+    const second = await fixture(false)
+    const business = randomUUID()
+    await pool.query(`insert into public.negocios(id,nombre,nit,vigencia_cert_establecimiento_meses)
+      values($1::uuid,'Cliente para configuración',$1::text,12)`, [business])
+    for (const user of [first.admin, second.admin, first.responsible]) {
+      await pool.query('insert into neon_auth.account ("userId", "providerId") values ($1, $2)', [`services-ci:${user}`, 'google'])
+    }
+    const createSite = (actor: string, firstSiteOnly: boolean) => app.request(`/api/clients/${business}/sites`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${actor}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        firstSiteOnly, nombre: 'Sede de prueba', direccion: 'Calle 1', correos: [], heredaCorreosCliente: true,
+        contactoPrincipalNombre: 'Ana', contactoPrincipalCelular: '+573001234567', valorServicio: 100000,
+        periodicidadMeses: 1, manejaRefuerzo: false, manejaVehiculos: false, generaCertificadoVehiculo: false,
+        duracionServicioMinutos: 120, activo: true,
+      }),
+    })
+
+    expect((await createSite(first.responsible, true)).status).toBe(403)
+    const responses = await Promise.all([createSite(first.admin, true), createSite(second.admin, true)])
+    expect(responses.map(response => response.status).sort()).toEqual([201, 409])
+    const conflict = responses.find(response => response.status === 409)
+    expect(await conflict?.json()).toMatchObject({ code: 'FIRST_SITE_ALREADY_EXISTS' })
+    expect((await pool.query('select id from public.sedes where negocio_id = $1', [business])).rowCount).toBe(1)
+    expect((await createSite(first.admin, false)).status).toBe(201)
+    expect((await pool.query('select id from public.sedes where negocio_id = $1', [business])).rowCount).toBe(2)
+  })
+})
 
 describe('administrator services · real PostgreSQL',()=>{
   it('orders every history page by actual completion even when scheduled dates disagree',async()=>{

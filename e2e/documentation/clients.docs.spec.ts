@@ -179,7 +179,17 @@ async function setupDemo(page: Page) {
       return
     }
 
-    if (/^\/api\/clients\/[^/]+\/services$/.test(path) && method === 'GET') {
+    if (path === '/api/area-templates') {
+      await route.fulfill({ json: [] })
+      return
+    }
+
+    if (path === '/api/admin/services/workspace') {
+      await route.fulfill({ json: { sedes: [], tecnicos: [], productos: [] } })
+      return
+    }
+
+    if (path === '/api/admin/services/context' || /^\/api\/clients\/[^/]+\/services$/.test(path) && method === 'GET') {
       await route.fulfill({ json: { items: [], page: 1, pageSize: 20, total: 0 } })
       return
     }
@@ -298,6 +308,8 @@ test('video: gestión de clientes Negocio y Casa', async ({ page }) => {
 
   const business = page.getByRole('button', { name: 'Alimentos Demo SAS', exact: true })
   await narrate('business-created', async clock => {
+    await expect(page.getByRole('heading', { name: 'Primera sede', exact: true })).toBeVisible()
+    await demoClick(page.getByRole('button', { name: '← Clientes', exact: true }))
     await expect(business).toBeVisible()
     await clock.until(0.22)
     await localZoom(business, 1.025)
@@ -366,6 +378,8 @@ test('video: gestión de clientes Negocio y Casa', async ({ page }) => {
 
   const home = page.getByRole('button', { name: 'Laura Demostración', exact: true })
   await narrate('home-created', async clock => {
+    await expect(page.getByRole('button', { name: 'Programar primer servicio' })).toBeVisible()
+    await demoClick(page.getByRole('button', { name: '← Clientes', exact: true }))
     await expect(home).toBeVisible()
     await clock.until(0.2)
     await localZoom(home, 1.025)

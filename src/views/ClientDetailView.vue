@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Ellipsis, Mail, Map, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-vue-next'
 
@@ -11,8 +11,10 @@ import ErrorState from '@/components/base/ErrorState.vue'
 import LoadingSkeleton from '@/components/base/LoadingSkeleton.vue'
 import StatusBadge from '@/components/base/StatusBadge.vue'
 import WhatsAppPhoneLink from '@/components/base/WhatsAppPhoneLink.vue'
+import { useClientSetup } from '@/composables/useClientSetup'
 import { useFileSaveProgress } from '@/composables/useFileSaveProgress'
 import ClientForm from '@/components/domain/clients/ClientForm.vue'
+import FirstServicePrompt from '@/components/domain/clients/FirstServicePrompt.vue'
 import ContextualServiceHistory from '@/components/domain/services/ContextualServiceHistory.vue'
 import SiteForm from '@/components/domain/clients/SiteForm.vue'
 import { ApiClientError } from '@/services/apiService'
@@ -36,6 +38,16 @@ const {
 const clientId = computed(() => String(route.params.id))
 const client = computed(() => store.clientsById[clientId.value] ?? null)
 const sites = computed(() => store.sitesForClient(clientId.value))
+const setup = useClientSetup(clientId)
+const { checkpoint, busy: setupBusy } = setup
+const guidedSite = computed(() => client.value?.activo && client.value.tipoCliente === 'NEGOCIO' && setup.step.value === 'sede')
+const guidedService = computed(() => client.value?.activo && client.value.tipoCliente === 'RESIDENCIAL' && setup.step.value === 'servicio')
+const canResume = computed(() => {
+  const saved = checkpoint.value
+  if (!saved || !client.value?.activo) return false
+  if (client.value.tipoCliente === 'RESIDENCIAL') return saved.step === 'servicio' && !saved.siteId
+  return saved.siteId ? sites.value.some(site => site.id === saved.siteId && site.activo) : saved.step === 'sede'
+})
 const loading = ref(true)
 const loadError = ref<string | null>(null)
 const tab = ref<'sites' | 'history'>(route.query.tab === 'history' ? 'history' : 'sites')
@@ -54,23 +66,32 @@ const sitePlanFile = ref<File | null>(null)
 const siteTemplates = ref<AreaTemplateRecord[]>([])
 const siteTemplatesLoading = ref(false)
 let templateRequest = 0
+let loadRequest = 0
+let pendingPlanPath: string | null = null
 
-onMounted(load)
+watch(clientId, () => void load(), { immediate: true })
+watch(() => route.query.tab, value => {
+  tab.value = value === 'history' || client.value?.tipoCliente === 'RESIDENCIAL' ? 'history' : 'sites'
+})
+watch([guidedSite, loading], ([guided, pending]) => {
+  if (!guided || pending || loadError.value) return
+  if (sites.value.length) void reconcileFirstSite(sites.value)
+  else prepareSiteCreate(route.query.vehiculos === '1')
+})
 
 async function load(): Promise<void> {
+  const request = ++loadRequest
   loading.value = true
   loadError.value = null
   try {
     const loaded = await store.ensureClient(clientId.value)
-    if (loaded.tipoCliente === 'NEGOCIO') {
-      await store.loadSites(loaded.id)
-    } else {
-      tab.value = 'history'
-    }
+    if (request !== loadRequest) return
+    await (loaded.tipoCliente === 'NEGOCIO' ? store.loadSites(loaded.id, guidedSite.value) : Promise.resolve())
+    if (request === loadRequest) tab.value = loaded.tipoCliente === 'RESIDENCIAL' || route.query.tab === 'history' ? 'history' : 'sites'
   } catch (error) {
-    loadError.value = message(error, 'No fue posible cargar el Cliente')
+    if (request === loadRequest) loadError.value = message(error, 'No fue posible cargar el Cliente')
   } finally {
-    loading.value = false
+    if (request === loadRequest) loading.value = false
   }
 }
 
@@ -85,13 +106,29 @@ function openClientEdit(): void {
   clientFormOpen.value = true
 }
 
-function openSiteCreate(): void {
+function prepareSiteCreate(manejaVehiculos = false): void {
   void loadSiteTemplates()
   siteFormMode.value = 'create'
   editingSiteId.value = null
-  siteForm.value = blankSite()
+  siteForm.value = { ...blankSite(), manejaVehiculos }
   sitePlanFile.value = null
+  pendingPlanPath = null
+}
+
+function openSiteCreate(): void {
+  prepareSiteCreate()
   siteFormOpen.value = true
+}
+
+async function reconcileFirstSite(currentSites: SiteRecord[]): Promise<boolean> {
+  if (!currentSites.length) return false
+  if (currentSites.length === 1 && currentSites[0]?.activo) {
+    await setup.go({ step: 'areas', siteId: currentSites[0].id })
+  } else {
+    notifications.show('El cliente ya tiene sedes. Puedes gestionarlas desde su ficha.', 'info')
+    await setup.finish()
+  }
+  return true
 }
 
 async function loadSiteTemplates(): Promise<void> {
@@ -140,27 +177,42 @@ async function saveSite(): Promise<void> {
   saving.value = true
   resetSaveProgress()
   const previous = editingSiteId.value ? store.sitesById[editingSiteId.value] ?? null : null
-  const uploadedPaths: string[] = []
+  const firstSiteOnly = guidedSite.value === true
+  const id = clientId.value
+  let uploadedPath: string | null = null
+  let saved: SiteRecord | null = null
+  let submitted = false
   try {
     let input = { ...siteForm.value }
     if (sitePlanFile.value) {
-      const path = await uploadMasterFile('SITE_PLAN', sitePlanFile.value, onUploadPhase)
-      uploadedPaths.push(path)
-      input = { ...input, planoStoragePath: path }
+      uploadedPath = pendingPlanPath ?? await uploadMasterFile('SITE_PLAN', sitePlanFile.value, onUploadPhase)
+      input = { ...input, planoStoragePath: uploadedPath }
     }
     markSaving()
-    const saved = siteFormMode.value === 'create'
-      ? await store.createSite(clientId.value, input)
+    submitted = true
+    saved = siteFormMode.value === 'create'
+      ? await store.createSite(id, input, firstSiteOnly)
       : await store.updateSite(editingSiteId.value!, input)
     siteFormOpen.value = false
     sitePlanFile.value = null
+    pendingPlanPath = null
     if (previous?.planoStoragePath && previous.planoStoragePath !== saved.planoStoragePath) {
       void deleteMasterFile(previous.planoStoragePath).catch(() =>
         notifications.show('La Sede se guardó, pero no fue posible limpiar el plano anterior.', 'warning'))
     }
     notifications.show(siteFormMode.value === 'create' ? 'Sede creada correctamente.' : 'Sede actualizada correctamente.', 'success')
   } catch (error) {
-    await Promise.all(uploadedPaths.map((path) => deleteMasterFile(path).catch(() => undefined)))
+    const uncertain = submitted && (!(error instanceof ApiClientError) || error.status === 0 || error.status >= 500)
+    if (firstSiteOnly && (uncertain || error instanceof ApiClientError && error.code === 'FIRST_SITE_ALREADY_EXISTS')) {
+      const currentSites = await store.loadSites(id, true).catch(() => [])
+      if (uploadedPath && currentSites.length && !currentSites.some(site => site.planoStoragePath === uploadedPath)) {
+        await deleteMasterFile(uploadedPath).catch(() => undefined)
+      }
+      if (route.name === 'client-detail' && id === clientId.value && guidedSite.value && await reconcileFirstSite(currentSites)) return
+      pendingPlanPath = uploadedPath
+    } else if (uploadedPath && uploadedPath !== pendingPlanPath) {
+      await deleteMasterFile(uploadedPath).catch(() => undefined)
+    }
     if (error instanceof ApiClientError && error.code === 'VERSION_CONFLICT' && editingSiteId.value) {
       store.upsertSite(await getSite(editingSiteId.value))
     }
@@ -168,6 +220,9 @@ async function saveSite(): Promise<void> {
   } finally {
     saving.value = false
     resetSaveProgress()
+  }
+  if (firstSiteOnly && saved && route.name === 'client-detail' && id === clientId.value && guidedSite.value) {
+    await setup.go({ step: 'areas', siteId: saved.id })
   }
 }
 
@@ -235,7 +290,10 @@ async function setClientActive(active: boolean): Promise<void> {
 }
 
 function selectSiteFile(kind: 'plan', file: File | null): void {
-  if (kind === 'plan') sitePlanFile.value = file
+  if (kind === 'plan') {
+    sitePlanFile.value = file
+    pendingPlanPath = null
+  }
 }
 
 async function openPrivateFile(storagePath: string): Promise<void> {
@@ -280,14 +338,15 @@ function formatDate(value: string): string { return new Intl.DateTimeFormat('es-
   <div v-else-if="client" class="client-detail">
     <header class="detail-header">
       <div class="identity">
-        <button class="back" @click="router.push('/clientes')">← Clientes</button>
+        <button class="back" :disabled="saving || setupBusy" @click="router.push('/clientes')">← Clientes</button>
         <h1>{{ client.nombre }}</h1>
         <div class="identity-badges">
           <StatusBadge tone="info">{{ client.tipoCliente === 'NEGOCIO' ? 'Negocio' : 'Casa' }}</StatusBadge>
           <StatusBadge :tone="client.activo ? 'success' : 'neutral'">{{ client.activo ? 'Activo' : 'Inactivo' }}</StatusBadge>
         </div>
       </div>
-      <div class="header-actions">
+      <div v-if="!guidedSite && !guidedService" class="header-actions">
+        <BaseButton v-if="canResume && checkpoint" size="compact" :disabled="setupBusy" @click="setup.go(checkpoint)">Continuar configuración</BaseButton>
         <BaseButton size="compact" variant="secondary" @click="router.push({name:'payments',query:{cliente:clientId}})">Cartera</BaseButton>
         <BaseButton size="compact" variant="secondary" @click="openClientEdit"><Pencil :size="16" />Editar</BaseButton>
         <BaseButton v-if="client.tipoCliente === 'NEGOCIO' && client.activo" size="compact" @click="openSiteCreate"><Plus :size="16" />Agregar Sede</BaseButton>
@@ -301,14 +360,28 @@ function formatDate(value: string): string { return new Intl.DateTimeFormat('es-
       </div>
     </header>
 
-    <section class="summary-card">
+    <section v-if="guidedSite" class="guided-site">
+      <h2>Primera sede</h2>
+      <SiteForm v-model="siteForm" mode="create" :saving="saving" :client-name="client.nombre"
+        :area-templates="siteTemplates" :area-templates-loading="siteTemplatesLoading" @submit="saveSite"
+        @invalid="notifications.show('Revisa los campos marcados.', 'error')" @file-selected="selectSiteFile" />
+      <div class="header-actions">
+        <BaseButton variant="secondary" :disabled="saving || setupBusy" @click="setup.pause({ step: 'sede', manejaVehiculos: siteForm.manejaVehiculos })">Salir</BaseButton>
+        <BaseButton form="site-form" type="submit" :disabled="setupBusy" :loading="saving">{{ savePhaseLabel ?? 'Guardar sede y continuar' }}</BaseButton>
+      </div>
+    </section>
+
+    <section v-if="!guidedSite" class="summary-card">
       <template v-if="client.tipoCliente === 'NEGOCIO'"><div><span>NIT</span><strong>{{ client.nit }}</strong></div><div><span>Sedes</span><strong>{{ client.sedesCount }}</strong></div><div><span>Vigencia certificado</span><strong>{{ client.vigenciaCertificadoMeses }} meses</strong></div></template>
       <template v-else><div><span>Celular</span><WhatsAppPhoneLink v-if="client.residenciaCelular" :phone="client.residenciaCelular" /></div><div><span>Dirección</span><strong>{{ client.residenciaDireccion }}</strong></div><div><span>Valor del servicio</span><strong>{{ client.residenciaValorServicio == null ? 'Sin configurar' : '$' + client.residenciaValorServicio.toLocaleString('es-CO') }}</strong></div></template>
     </section>
 
-    <div v-if="client.tipoCliente === 'NEGOCIO'" class="tabs" role="tablist"><button :aria-selected="tab === 'sites'" @click="changeTab('sites')">Sedes</button><button :aria-selected="tab === 'history'" @click="changeTab('history')">Historial de servicios</button></div>
+    <FirstServicePrompt v-if="guidedService" :client-id="clientId" :busy="setupBusy"
+      @pause="setup.pause({ step: 'servicio' })" @finish="setup.finish(undefined, $event)" />
 
-    <section v-if="client.tipoCliente === 'NEGOCIO' && tab === 'sites'" class="sites-grid">
+    <div v-if="!guidedSite && !guidedService && client.tipoCliente === 'NEGOCIO'" class="tabs" role="tablist"><button :aria-selected="tab === 'sites'" @click="changeTab('sites')">Sedes</button><button :aria-selected="tab === 'history'" @click="changeTab('history')">Historial de servicios</button></div>
+
+    <section v-if="!guidedSite && client.tipoCliente === 'NEGOCIO' && tab === 'sites'" class="sites-grid">
       <EmptyState v-if="sites.length === 0" title="Este Cliente aún no tiene Sedes" message="Agrega la primera Sede para configurar su operación."><BaseButton size="compact" @click="openSiteCreate">Agregar Sede</BaseButton></EmptyState>
       <article v-for="site in sites" :key="site.id" class="site-card">
         <header>
@@ -336,12 +409,12 @@ function formatDate(value: string): string { return new Intl.DateTimeFormat('es-
       </article>
     </section>
 
-    <section v-else class="history-card">
+    <section v-else-if="!guidedSite && !guidedService" class="history-card">
       <ContextualServiceHistory :client-id="clientId" />
     </section>
 
     <BaseDialog :model-value="clientFormOpen" title="Editar cliente" @update:model-value="!saving && (clientFormOpen = $event)"><ClientForm v-model="clientForm" mode="edit" :saving="saving" @submit="saveClient" @invalid="notifications.show('Revisa los campos marcados.', 'error')" /><template #footer><BaseButton variant="secondary" :disabled="saving" @click="clientFormOpen = false">Cancelar</BaseButton><BaseButton type="submit" form="client-form" :loading="saving">{{ savePhaseLabel ?? 'Guardar cambios' }}</BaseButton></template></BaseDialog>
-    <BaseDialog :model-value="siteFormOpen" :title="siteFormMode === 'create' ? 'Crear Sede' : 'Editar Sede'" @update:model-value="!saving && (siteFormOpen = $event)"><SiteForm v-model="siteForm" :mode="siteFormMode" :saving="saving" :client-name="client.nombre" :area-templates="siteTemplates" :area-templates-loading="siteTemplatesLoading" @submit="saveSite" @invalid="notifications.show('Revisa los campos marcados.', 'error')" @file-selected="selectSiteFile" @view-plan="openPlan(siteForm.planoStoragePath)" /><template #footer><BaseButton variant="secondary" :disabled="saving" @click="siteFormOpen = false">Cancelar</BaseButton><BaseButton type="submit" form="site-form" :loading="saving">{{ savePhaseLabel ?? (siteFormMode === 'create' ? 'Crear Sede' : 'Guardar cambios') }}</BaseButton></template></BaseDialog>
+    <BaseDialog v-if="!guidedSite" :model-value="siteFormOpen" :title="siteFormMode === 'create' ? 'Crear Sede' : 'Editar Sede'" @update:model-value="!saving && (siteFormOpen = $event)"><SiteForm v-model="siteForm" :mode="siteFormMode" :saving="saving" :client-name="client.nombre" :area-templates="siteTemplates" :area-templates-loading="siteTemplatesLoading" @submit="saveSite" @invalid="notifications.show('Revisa los campos marcados.', 'error')" @file-selected="selectSiteFile" @view-plan="openPlan(siteForm.planoStoragePath)" /><template #footer><BaseButton variant="secondary" :disabled="saving" @click="siteFormOpen = false">Cancelar</BaseButton><BaseButton type="submit" form="site-form" :loading="saving">{{ savePhaseLabel ?? (siteFormMode === 'create' ? 'Crear Sede' : 'Guardar cambios') }}</BaseButton></template></BaseDialog>
     <ConfirmDialog :open="deleteClientTarget" title="Eliminar cliente" :message="`Se eliminará ${client.nombre} si no tiene historial ni dependencias.`" confirm-label="Eliminar" danger :loading="saving" @cancel="deleteClientTarget = false" @confirm="removeClient" />
     <ConfirmDialog :open="dependencyClientTarget" title="Desactivar cliente" message="El Cliente tiene historial o dependencias. Se conservará toda la información y pasará a Inactivos." confirm-label="Desactivar" danger :loading="saving" @cancel="dependencyClientTarget = false" @confirm="setClientActive(false)" />
     <ConfirmDialog :open="Boolean(deleteSiteTarget)" title="Eliminar Sede" :message="`Se eliminará ${deleteSiteTarget?.nombre ?? 'la Sede'} si no tiene dependencias.`" confirm-label="Eliminar" danger :loading="saving" @cancel="deleteSiteTarget = null" @confirm="removeSite" />
@@ -350,6 +423,9 @@ function formatDate(value: string): string { return new Intl.DateTimeFormat('es-
 </template>
 
 <style scoped>
+.guided-site { display: grid; gap: 1rem; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.guided-site h2 { margin: 0; }
+.guided-site .header-actions { justify-content: flex-end; }
 .client-detail { display:grid; gap:0.75rem; min-width:0; }
 .detail-header { display:flex; align-items:center; justify-content:space-between; gap:0.75rem; min-width:0; }
 .identity { min-width:0; }

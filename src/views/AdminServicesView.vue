@@ -25,8 +25,8 @@ import { useServiceMutation } from '@/composables/useServiceMutation'
 import { useAdminServicesStore } from '@/stores/adminServices'
 import { useNotificationsStore } from '@/stores/notifications'
 import { reprogramAdminService, requestCalendarRetry } from '@/services/adminServicesService'
-import { addDateDays, FOLLOW_UP_LABELS, formatServiceDate, isDateOnly, scheduleFromRecord, SERVICE_STATE_LABELS, todayBogota, toBogotaInput } from '@/helpers/adminServices'
-import { preferredServiceWeekDay, serviceWeekDayCounts, serviceWeekDayRecords, serviceWeekInstantAt } from '@/helpers/serviceWeek'
+import { addDateDays, FOLLOW_UP_LABELS, formatServiceDate, isDateOnly, scheduleFromRecord, SERVICE_STATE_LABELS, todayBogota } from '@/helpers/adminServices'
+import { defaultServiceWeekStart, preferredServiceWeekDay, serviceWeekDayCounts, serviceWeekDayRecords } from '@/helpers/serviceWeek'
 import { SERVICE_DATE_SHORTCUTS, serviceDateShortcutRange, type ServiceDateShortcutId } from '@/helpers/serviceDateRanges'
 import { formatDateOnly } from '@/helpers/dateTime'
 import type { AdminService, FollowUpState, ServiceFilter, ServiceKind, ServiceState, ServiceMetric, UpcomingFilter, UpcomingService } from '@/types/adminServices'
@@ -168,22 +168,10 @@ function create(): void {
   if(mobileWeek.value) { createForDay(selectedWeekDay.value); return }
   void router.push({ name:'admin-service-new',query:{ returnTo:route.fullPath } })
 }
-function createForDay(day:string):void {
-  if(day<todayBogota()) {
-    void router.push({ name:'admin-service-new',query:{ returnTo:route.fullPath } })
-    return
-  }
-  let minute=9*60
-  if(day===todayBogota()) {
-    const future=toBogotaInput(new Date(Date.now()+30*60_000).toISOString())
-    const hour=Number(future.slice(11,13)), minutes=Number(future.slice(14,16))
-    if(future.slice(0,10)!==day || hour*60+minutes>=24*60) {
-      createAt(serviceWeekInstantAt(addDateDays(day,1),9*60))
-      return
-    }
-    minute=Math.max(minute,Math.ceil((hour*60+minutes)/15)*15)
-  }
-  createAt(serviceWeekInstantAt(day,minute))
+function createForDay(day: string): void {
+  const start = defaultServiceWeekStart(day)
+  if (start) createAt(start)
+  else notifications.show('Elige un día con horas futuras para programar.', 'info')
 }
 
 function createAt(start: string): void { void router.push({ name:'admin-service-new',query:{ start,returnTo:route.fullPath } }) }
@@ -336,7 +324,7 @@ async function retryCalendar(record: AdminService): Promise<void> {
     <template v-else>
       <template v-if="view==='week'">
         <ServiceDayList v-if="mobileWeek && mobileWeekDisplay==='list'" :date="selectedWeekDay" :records="selectedDayRecords" :busy="pendingAction || moving || Boolean(pendingMove)" @open="openAgenda" @create="createForDay" />
-        <ServiceWeek v-else :from="from" :single-day="mobileWeek ? selectedWeekDay : undefined" :return-to="route.fullPath" :records="store.rows" :busy="pendingAction || moving || Boolean(pendingMove)" @create="createAt" @open="openAgenda" @move="proposeMove" />
+        <ServiceWeek v-else :from="from" :single-day="mobileWeek ? selectedWeekDay : undefined" :return-to="route.fullPath" :records="store.rows" :busy="pendingAction || moving || Boolean(pendingMove)" @create="createAt" @create-day="createForDay" @open="openAgenda" @move="proposeMove" />
       </template>
       <ServiceRecords v-else-if="store.rows.length" :records="store.rows" :history="tab==='history'" :busy="pendingAction" @schedule="openQuick($event,'schedule')" @team="openQuick($event,'team')" @payment="openQuick($event,'payment')" @edit="edit" @cancel="openQuick($event,'cancel')" @retry-calendar="retryCalendar" @results="results=$event" />
       <StatusPanel v-else title="Sin servicios en este rango" message="Cambia las fechas o los filtros para consultar otra parte de la operación." />

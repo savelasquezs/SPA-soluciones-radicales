@@ -96,6 +96,8 @@ export const useClientsStore = defineStore('clients', {
       const sites = await clientsService.listSites(clientId)
       sites.forEach((site) => { this.sitesById[site.id] = site })
       this.sitesByClientId[clientId] = sites.map((site) => site.id)
+      const client = this.clientsById[clientId]
+      if (client?.tipoCliente === 'NEGOCIO') client.sedesCount = sites.length
       return sites
     },
     async ensureSite(id: string): Promise<SiteRecord> {
@@ -105,20 +107,29 @@ export const useClientsStore = defineStore('clients', {
       this.upsertSite(site)
       return site
     },
-    async createSite(clientId: string, input: SiteInput): Promise<SiteRecord> {
-      const site = await clientsService.createSite(clientId, input)
+    async createSite(clientId: string, input: SiteInput, firstSiteOnly = false): Promise<SiteRecord> {
+      const site = firstSiteOnly
+        ? await clientsService.createSite(clientId, input, true)
+        : await clientsService.createSite(clientId, input)
       this.upsertSite(site)
+      const client = this.clientsById[clientId]
+      if (client) client.sedesCount = firstSiteOnly ? 1 : client.sedesCount + 1
+      useAdminServicesStore().invalidateOptions()
       return site
     },
     async updateSite(id: string, input: SiteInput): Promise<SiteRecord> {
       const site = await clientsService.updateSite(id, input)
       this.upsertSite(site)
+      useAdminServicesStore().invalidateOptions()
       return site
     },
     async removeSite(site: SiteRecord): Promise<void> {
       await clientsService.deleteSite(site.id, site.version)
       this.sitesByClientId[site.clientId] = (this.sitesByClientId[site.clientId] ?? []).filter((id) => id !== site.id)
       delete this.sitesById[site.id]
+      const client = this.clientsById[site.clientId]
+      if (client) client.sedesCount = Math.max(0, client.sedesCount - 1)
+      useAdminServicesStore().invalidateOptions()
     },
     upsertSite(site: SiteRecord): void {
       this.sitesById[site.id] = site
@@ -131,6 +142,8 @@ export const useClientsStore = defineStore('clients', {
       const areas = await clientsService.listAreas(siteId)
       areas.forEach((area) => { this.areasById[area.id] = area })
       this.areasBySiteId[siteId] = areas.map((area) => area.id)
+      const site = this.sitesById[siteId]
+      if (site) site.areasCount = areas.filter(area => area.activo).length
       return areas
     },
     async createArea(siteId: string, input: AreaInput): Promise<AreaRecord> {
@@ -147,6 +160,8 @@ export const useClientsStore = defineStore('clients', {
       await clientsService.deleteArea(area.id, area.version)
       this.areasBySiteId[area.siteId] = (this.areasBySiteId[area.siteId] ?? []).filter((id) => id !== area.id)
       delete this.areasById[area.id]
+      const site = this.sitesById[area.siteId]
+      if (site && area.activo) site.areasCount = Math.max(0, site.areasCount - 1)
     },
 
     async loadVehicles(siteId: string, force = false): Promise<VehicleRecord[]> {
@@ -178,6 +193,9 @@ export const useClientsStore = defineStore('clients', {
       this.vehiclesBySiteId[vehicle.siteId] = ids
     },
     upsertArea(area: AreaRecord): void {
+      const site = this.sitesById[area.siteId]
+      const previous = this.areasById[area.id]
+      if (site) site.areasCount = Math.max(0, site.areasCount + Number(area.activo) - Number(previous?.activo ?? false))
       this.areasById[area.id] = area
       const ids = this.areasBySiteId[area.siteId] ?? []
       if (!ids.includes(area.id)) ids.push(area.id)

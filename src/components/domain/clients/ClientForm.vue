@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 
+import BaseCheckbox from '@/components/base/BaseCheckbox.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
 import BaseTextarea from '@/components/base/BaseTextarea.vue'
@@ -9,6 +10,7 @@ import type { ClientInput } from '@/types/domain'
 
 const props = defineProps<{ mode: 'create' | 'edit'; saving?: boolean }>()
 const model = defineModel<ClientInput>({ required: true })
+const firstSiteVehicles = defineModel<boolean>('firstSiteVehicles', { default: false })
 const emit = defineEmits<{ submit: []; invalid: [] }>()
 const touched = reactive<Partial<Record<keyof ClientFormErrors, boolean>>>({})
 const submitted = ref(false)
@@ -69,6 +71,8 @@ function submit(): void {
     <template v-if="modelValue.tipoCliente === 'NEGOCIO'">
       <BaseInput :model-value="modelValue.nit ?? ''" name="client-nit" label="NIT" required :error="error('nit')" @update:model-value="update('nit', $event)" @blur="touch('nit')" />
       <BaseTextarea v-model="emailsText" name="client-emails" label="Correos generales" hint="Uno por línea o separados por coma." :rows="3" :error="error('correos')" @blur="touch('correos')" />
+      <BaseCheckbox v-if="mode === 'create'" v-model="firstSiteVehicles" name="client-first-site-vehicles"
+        label="La primera sede maneja vehículos" />
       <section class="client-form__section">
         <header><h3>Certificado de establecimiento</h3><p>Esta configuración aplica a todas las Sedes del cliente.</p></header>
         <BaseInput

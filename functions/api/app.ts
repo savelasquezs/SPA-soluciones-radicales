@@ -555,11 +555,21 @@ app.post('/api/clients/:id/sites', async (context) => {
   const body = await jsonBody(context.req.raw)
   const input = siteInput(body)
   const areaTemplateId = optionalAreaTemplateId(body.areaTemplateId)
+  const firstSiteOnly = body.firstSiteOnly === undefined ? false : requiredBoolean(body, 'firstSiteOnly')
   const clientId = context.req.param('id')
   const record = await transaction(async (client) => {
     const admin = await requireAdmin(client, context.get('identity'))
-    const owner = await client.query('select id from public.negocios where id = $1 and tipo_cliente = $2', [clientId, 'NEGOCIO'])
-    if (!owner.rowCount) throw new ApiError(422, 'El Cliente Negocio no existe')
+    const owner = await client.query<{ activo: boolean }>(
+      'select activo from public.negocios where id = $1 and tipo_cliente = $2 for update', [clientId, 'NEGOCIO'],
+    )
+    if (!owner.rows[0]) throw new ApiError(422, 'El Cliente Negocio no existe')
+    if (firstSiteOnly) {
+      if (!owner.rows[0].activo) throw new ApiError(422, 'Activa el cliente antes de configurar su primera sede.')
+      const existing = await client.query(
+        'select 1 from public.sedes where negocio_id = $1 and tipo_sede = $2 limit 1', [clientId, 'NEGOCIO'],
+      )
+      if (existing.rowCount) throw new ApiError(409, 'El cliente ya tiene una sede.', 'FIRST_SITE_ALREADY_EXISTS')
+    }
     const inserted = await client.query<{ id: string }>(
       `insert into public.sedes (
          negocio_id, nombre, direccion, correos_json, hereda_correos_negocio,
