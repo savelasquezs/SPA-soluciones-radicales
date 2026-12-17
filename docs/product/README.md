@@ -60,6 +60,14 @@ No tiene cuenta. Solo consulta el resultado limitado de un Servicio mediante un 
 
 ## Reglas principales
 
+### Alta de clientes y primera sede
+
+- Al crear un cliente **Negocio**, el administrador entra a la configuración de su primera sede. Puede cargar un plano y aplicar una plantilla de áreas. En el paso **Áreas** puede revisar las que se crearon con la plantilla y agregar otras.
+- El paso **Vehículos** aparece cuando la sede tiene habilitada la opción **Maneja vehículos**. Es posible registrar varias placas y continuar. Las áreas, los vehículos y la programación pueden completarse más adelante.
+- Para **Casa**, la dirección registrada queda disponible directamente para programar la primera visita residencial. Para Negocio, la propuesta queda vinculada a la sede configurada. El servicio se crea al confirmar el formulario de programación.
+- **Salir** conserva los registros guardados y permite retomar desde la ficha del cliente en el mismo navegador. **Finalizar sin agendar** cierra la guía. Si la sede ya tiene un servicio principal, el último paso abre el historial.
+- El alta guiada usa `firstSiteOnly` en el alta de sede. La API comprueba que el Negocio activo sigue sin sedes antes de crear la primera. La ficha conserva la acción habitual **Agregar Sede** para las sedes adicionales.
+
 ### Identidad y autorización
 
 - El acceso interno requiere Google, un registro activo en `usuarios` y al menos un rol.

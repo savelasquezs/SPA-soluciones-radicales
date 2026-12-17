@@ -11,13 +11,16 @@ import EmptyState from '@/components/base/EmptyState.vue'
 import ErrorState from '@/components/base/ErrorState.vue'
 import LoadingSkeleton from '@/components/base/LoadingSkeleton.vue'
 import StatusBadge from '@/components/base/StatusBadge.vue'
+import StatusPanel from '@/components/base/StatusPanel.vue'
 import ResponsiveTable from '@/components/base/ResponsiveTable.vue'
 import ContextualServiceHistory from '@/components/domain/services/ContextualServiceHistory.vue'
 import SiteMonitoringPanel from '@/components/domain/clients/SiteMonitoringPanel.vue'
 import SiteFindingsPanel from '@/components/domain/clients/SiteFindingsPanel.vue'
 import WhatsAppPhoneLink from '@/components/base/WhatsAppPhoneLink.vue'
+import { useClientSetup } from '@/composables/useClientSetup'
 import { useFileSaveProgress } from '@/composables/useFileSaveProgress'
 import AreaForm from '@/components/domain/clients/AreaForm.vue'
+import FirstServicePrompt from '@/components/domain/clients/FirstServicePrompt.vue'
 import SiteForm from '@/components/domain/clients/SiteForm.vue'
 import SiteVehiclesPanel from '@/components/domain/clients/SiteVehiclesPanel.vue'
 import { ApiClientError } from '@/services/apiService'
@@ -41,9 +44,18 @@ const client = computed(() => site.value ? store.clientsById[site.value.clientId
 const areas = computed(() => store.areasForSite(siteId.value))
 const loading = ref(true)
 const loadError = ref<string | null>(null)
-const initialTab = (): Tab => route.query.tab === 'vehicles' ? 'vehicles' : route.query.tab === 'findings' ? 'findings' : route.query.tab === 'history' ? 'history' : 'summary'
-const tab = ref<Tab>(initialTab())
-const visited = ref({ devices: false, findings: initialTab() === 'findings' })
+const clientId = computed(() => String(route.params.id))
+const setup = useClientSetup(clientId)
+const { checkpoint, busy: setupBusy } = setup
+const guidedStep = computed(() => {
+  if (!client.value?.activo || !site.value?.activo || site.value.clientId !== clientId.value) return null
+  const step = setup.step.value
+  if (step === 'vehiculos') return site.value.manejaVehiculos ? step : 'servicio'
+  return step === 'areas' || step === 'servicio' ? step : null
+})
+const canResume = computed(() => checkpoint.value?.siteId === siteId.value && client.value?.activo && site.value?.activo)
+const tab = ref<Tab>('summary')
+const visited = ref({ devices: false, findings: false })
 const siteFormOpen = ref(false)
 const siteForm = ref<SiteInput>(blankSite())
 const areaDraft = ref<AreaInput>(blankArea())
@@ -54,6 +66,8 @@ const deleteAreaTarget = ref<AreaRecord | null>(null)
 const dependencyAreaTarget = ref<AreaRecord | null>(null)
 const saving = ref(false)
 const areasLoading = ref(false)
+const areasError = ref('')
+const vehicles = computed(() => store.vehiclesForSite(siteId.value))
 const sitePlanFile = ref<File | null>(null)
 const templateApplyOpen = ref(false)
 const templateOptions = ref<AreaTemplateRecord[]>([])
@@ -64,18 +78,30 @@ const selectedTemplate = computed(() => templateOptions.value.find(item => item.
 let loadRequest = 0
 
 onMounted(load)
-watch(siteId, () => {
-  visited.value = { devices: false, findings: initialTab() === 'findings' }
-  tab.value = initialTab()
+watch([clientId, siteId], () => {
+  visited.value = { devices: false, findings: false }
   selectedArea.value = null
   void load()
+})
+watch([() => route.query.tab, guidedStep], ([query, step]) => {
+  const selected = step === 'areas' ? 'areas' : step === 'vehiculos' ? 'vehicles' : step === 'servicio' ? 'summary' : query
+  tab.value = selected === 'areas' || selected === 'vehicles' || selected === 'devices' || selected === 'findings' || selected === 'history'
+    ? selected
+    : 'summary'
+}, { immediate: true })
+watch([tab, siteId, loading], ([current, , pending]) => {
+  if (pending || loadError.value) return
+  if (current === 'devices' || current === 'findings') visited.value[current] = true
+  if (current === 'areas') void loadAreas(true)
 })
 async function load(): Promise<void> {
   const request = ++loadRequest
   loading.value = true
   loadError.value = null
   try {
+    const expectedClient = clientId.value
     const loadedSite = await store.ensureSite(siteId.value)
+    if (loadedSite.clientId !== expectedClient) throw new Error('Esta sede no pertenece al cliente indicado.')
     await store.ensureClient(loadedSite.clientId)
   } catch (error) {
     if (request === loadRequest) loadError.value = message(error, 'No fue posible cargar la Sede')
@@ -84,21 +110,28 @@ async function load(): Promise<void> {
   }
 }
 
-async function changeTab(next: Tab, event?: MouseEvent): Promise<void> {
-  tab.value = next
-  void router.replace({ query:{ ...route.query,tab:next === 'history' || next === 'findings' || next === 'vehicles' ? next : undefined } })
-  ;(event?.currentTarget as HTMLElement | null)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
-  if (next === 'devices' || next === 'findings') visited.value[next] = true
-  // Las Áreas pueden ser creadas por un Técnico mientras el Administrador
-  // tiene la Sede en caché. Refrescar al volver a esta pestaña.
-  if (next === 'areas') await loadAreas(true)
+function changeTab(next: Tab, event?: MouseEvent): void {
+  if (next === 'areas' && tab.value === 'areas') void loadAreas(true)
+  void router.replace({ query: { ...route.query, tab: next === 'summary' ? undefined : next } })
+  const button = event?.currentTarget as HTMLElement | null
+  button?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
 }
 
 async function loadAreas(force = false): Promise<void> {
+  const id = siteId.value
   areasLoading.value = true
-  try { await store.loadAreas(siteId.value, force) }
-  catch (error) { notifications.show(message(error, 'No fue posible cargar las Áreas'), 'error') }
-  finally { areasLoading.value = false }
+  areasError.value = ''
+  try { await store.loadAreas(id, force) }
+  catch (error) {
+    if (id === siteId.value) areasError.value = message(error, 'No fue posible cargar las Áreas')
+  } finally {
+    if (id === siteId.value) areasLoading.value = false
+  }
+}
+
+function advanceSetup(): void {
+  const step = guidedStep.value === 'areas' && site.value?.manejaVehiculos ? 'vehiculos' : 'servicio'
+  void setup.go({ step, siteId: siteId.value })
 }
 
 function openSiteEdit(): void {
@@ -246,13 +279,27 @@ function formatMoney(value: number): string { return new Intl.NumberFormat('es-C
           <StatusBadge :tone="site.activo ? 'success' : 'neutral'">{{ site.activo ? 'Activa' : 'Inactiva' }}</StatusBadge>
         </div>
       </div>
-      <BaseButton size="compact" variant="secondary" @click="openSiteEdit"><Pencil :size="16" />Editar Sede</BaseButton>
+      <div v-if="!guidedStep" class="setup-actions">
+        <BaseButton v-if="canResume && checkpoint" size="compact" :disabled="setupBusy" @click="setup.go(checkpoint)">Continuar configuración</BaseButton>
+        <BaseButton size="compact" variant="secondary" @click="openSiteEdit"><Pencil :size="16" />Editar Sede</BaseButton>
+      </div>
     </header>
-    <nav class="tabs" aria-label="Detalle de Sede">
+    <nav v-if="!guidedStep" class="tabs" aria-label="Detalle de Sede">
       <button v-for="item in ([['summary','Resumen'],['areas','Áreas'],['vehicles','Vehículos'],['devices','Puestos de monitoreo'],['findings','Hallazgos'],['history','Historial de servicios']] as const)" :key="item[0]" :aria-current="tab === item[0] ? 'page' : undefined" @click="changeTab(item[0], $event)">{{ item[1] }}</button>
     </nav>
 
-    <section v-if="tab === 'summary'" class="summary-grid"><article><h2>Contacto principal</h2><p>{{ site.contactoPrincipalNombre }}</p><WhatsAppPhoneLink v-if="site.contactoPrincipalCelular" :phone="site.contactoPrincipalCelular" /><p>{{ site.contactoPrincipalCorreo ?? 'Sin correo' }}</p></article><article><h2>Operación</h2><p>{{ formatMoney(site.valorServicio) }} por Servicio</p><p>Cada {{ site.periodicidadMeses }} mes{{ site.periodicidadMeses === 1 ? '' : 'es' }}</p><p>{{ site.duracionServicioMinutos }} minutos</p></article><article><h2>Configuración</h2><p>{{ site.areasCount }} Áreas</p><p>{{ site.manejaVehiculos ? 'Maneja vehículos' : 'Sin vehículos' }}</p></article><article><h2>Plano</h2><p>{{ site.planoStoragePath?.split('/').slice(-1)[0] ?? 'Sin plano' }}</p><BaseButton v-if="site.planoStoragePath" size="compact" variant="secondary" @click="site.planoStoragePath && openPrivateFile(site.planoStoragePath)">Ver plano</BaseButton></article></section>
+    <FirstServicePrompt v-if="guidedStep === 'servicio'" :client-id="clientId" :site-id="siteId" :busy="setupBusy"
+      @pause="setup.pause({ step: 'servicio', siteId })" @finish="setup.finish(siteId, $event)" />
+    <StatusPanel v-else-if="guidedStep" compact :title="guidedStep === 'areas' ? 'Configura las áreas de la sede' : 'Registra los vehículos de la sede'">
+      <div class="setup-actions">
+        <BaseButton size="compact" :disabled="saving || setupBusy" @click="advanceSetup">{{ guidedStep === 'areas'
+          ? (areas.length ? 'Continuar' : 'Omitir áreas')
+          : (vehicles.length ? 'Continuar' : 'Omitir vehículos') }}</BaseButton>
+        <BaseButton size="compact" variant="secondary" :disabled="saving || setupBusy" @click="setup.pause({ step: guidedStep, siteId })">Salir</BaseButton>
+      </div>
+    </StatusPanel>
+
+    <section v-if="tab === 'summary' && !guidedStep" class="summary-grid"><article><h2>Contacto principal</h2><p>{{ site.contactoPrincipalNombre }}</p><WhatsAppPhoneLink v-if="site.contactoPrincipalCelular" :phone="site.contactoPrincipalCelular" /><p>{{ site.contactoPrincipalCorreo ?? 'Sin correo' }}</p></article><article><h2>Operación</h2><p>{{ formatMoney(site.valorServicio) }} por Servicio</p><p>Cada {{ site.periodicidadMeses }} mes{{ site.periodicidadMeses === 1 ? '' : 'es' }}</p><p>{{ site.duracionServicioMinutos }} minutos</p></article><article><h2>Configuración</h2><p>{{ site.areasCount }} Áreas</p><p>{{ site.manejaVehiculos ? 'Maneja vehículos' : 'Sin vehículos' }}</p></article><article><h2>Plano</h2><p>{{ site.planoStoragePath?.split('/').slice(-1)[0] ?? 'Sin plano' }}</p><BaseButton v-if="site.planoStoragePath" size="compact" variant="secondary" @click="site.planoStoragePath && openPrivateFile(site.planoStoragePath)">Ver plano</BaseButton></article></section>
 
     <section v-else-if="tab === 'areas'" class="areas-layout">
       <div class="areas-toolbar">
@@ -264,6 +311,7 @@ function formatMoney(value: number): string { return new Intl.NumberFormat('es-C
       </div>
       <div class="areas-panel">
         <LoadingSkeleton v-if="areasLoading" label="Cargando Áreas" :lines="5" />
+        <ErrorState v-else-if="areasError" title="No pudimos cargar las Áreas" :message="areasError"><BaseButton variant="secondary" @click="loadAreas(true)">Reintentar</BaseButton></ErrorState>
         <EmptyState v-else-if="areas.length === 0" title="No hay Áreas" message="Agrega la primera Área de esta Sede." />
         <ResponsiveTable v-else>
           <template #table>
@@ -356,6 +404,8 @@ function formatMoney(value: number): string { return new Intl.NumberFormat('es-C
 </template>
 
 <style scoped>
+.setup-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.status-panel .setup-actions { margin-top: 0.5rem; }
 .site-detail { display:grid; gap:0.75rem; min-width:0; }
 .detail-header { display:flex; justify-content:space-between; align-items:center; gap:0.75rem; min-width:0; }
 .identity { min-width:0; }

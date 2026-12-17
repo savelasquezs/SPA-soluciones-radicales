@@ -65,10 +65,10 @@ export async function getSite(id: string): Promise<SiteRecord> {
   return normalizeSite(await apiRequest<SiteWire>(`api/sites/${id}`))
 }
 
-export async function createSite(clientId: string, input: SiteInput): Promise<SiteRecord> {
+export async function createSite(clientId: string, input: SiteInput, firstSiteOnly = false): Promise<SiteRecord> {
   return normalizeSite(await apiRequest<SiteWire>(`api/clients/${clientId}/sites`, {
     method: 'POST',
-    body: JSON.stringify(sitePayload(input)),
+    body: JSON.stringify({ ...sitePayload(input), firstSiteOnly: firstSiteOnly || undefined }),
   }))
 }
 

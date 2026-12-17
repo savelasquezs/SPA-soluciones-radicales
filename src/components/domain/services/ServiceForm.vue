@@ -11,7 +11,7 @@ import ServiceProductsFields from './ServiceProductsFields.vue'
 import { draftToServiceInput, formatServiceDate, formatServiceMoney, scheduleFromDraft, scheduleToDraft, suggestReinforcement, validateServiceInput } from '@/helpers/adminServices'
 import type { AdminService, ServiceEditorDraft, ServiceErrors, ServiceScheduleDraft, ServiceWorkspace } from '@/types/adminServices'
 
-const props=withDefaults(defineProps<{ modelValue: ServiceEditorDraft; workspace: ServiceWorkspace; record?: AdminService | null; disabled?: boolean; errors?: ServiceErrors; formId?: string }>(),{ record:null,disabled:false,errors:()=>({}),formId:'admin-service-form' })
+const props=withDefaults(defineProps<{ modelValue: ServiceEditorDraft; workspace: ServiceWorkspace; record?: AdminService | null; disabled?: boolean; fixedSite?: boolean; errors?: ServiceErrors; formId?: string }>(),{ record:null,disabled:false,errors:()=>({}),formId:'admin-service-form' })
 const auth=useAuthStore()
 const emit=defineEmits<{ 'update:modelValue': [value: ServiceEditorDraft]; submit: []; changed: [] }>()
 const touched=ref(new Set<string>()), automaticRefuerzo=ref(!props.record && (!props.modelValue.refuerzo || JSON.stringify(props.modelValue.refuerzo)===JSON.stringify(scheduleToDraft(suggestReinforcement(scheduleFromDraft(props.modelValue.programacion))))))
@@ -88,10 +88,10 @@ const responsibleName=computed(()=>technicians.value.find(person=>person.id===pr
         <h2>{{ reinforcement ? 'Refuerzo' : 'Servicio Principal' }}</h2>
         <div class="svc-form-grid">
           <BaseSearchSelect :model-value="clientId" :options="clients" name="servicio-cliente"
-            label="Cliente" placeholder="Buscar cliente…" required :disabled="disabled || Boolean(record)"
+            label="Cliente" placeholder="Buscar cliente…" required :disabled="disabled || fixedSite || Boolean(record)"
             :error="!clientId ? visibleErrors.sedeId : undefined" @update:model-value="changeClient" />
           <BaseSelect v-if="!residential" :model-value="modelValue.sedeId" name="servicio-sede" label="Sede" required
-            :disabled="disabled || Boolean(record) || !clientId" :error="visibleErrors.sedeId"
+            :disabled="disabled || fixedSite || Boolean(record) || !clientId" :error="visibleErrors.sedeId"
             @update:model-value="changeSite">
             <option value="">Selecciona una sede</option>
             <option v-if="record && !selectedSite" :value="record.sedeId">{{ record.sedeNombre }}</option>

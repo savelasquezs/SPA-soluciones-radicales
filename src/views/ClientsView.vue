@@ -19,6 +19,8 @@ import { useFileSaveProgress } from '@/composables/useFileSaveProgress'
 import ClientForm from '@/components/domain/clients/ClientForm.vue'
 import { ApiClientError } from '@/services/apiService'
 import { getClient } from '@/services/clientsService'
+import { saveClientSetup } from '@/services/draftService'
+import { useAuthStore } from '@/stores/auth'
 import { useClientsStore } from '@/stores/clients'
 import { useNotificationsStore } from '@/stores/notifications'
 import type { ClientInput, ClientRecord, ClientType } from '@/types/domain'
@@ -27,6 +29,7 @@ type Tab = 'active' | 'inactive'
 
 const store = useClientsStore()
 const notifications = useNotificationsStore()
+const auth = useAuthStore()
 const router = useRouter()
 const tab = ref<Tab>('active')
 const loading = reactive({ active: true, inactive: false })
@@ -109,7 +112,16 @@ async function save(): Promise<void> {
       : await store.updateClient(editingId.value!, { ...form.value })
     formOpen.value = false
     notifications.show(formMode.value === 'create' ? 'Cliente creado correctamente.' : 'Cliente actualizado correctamente.', 'success')
-    if (formMode.value === 'create' && saved.tipoCliente === 'RESIDENCIAL') tab.value = 'active'
+    if (formMode.value === 'create') {
+      const step = saved.tipoCliente === 'NEGOCIO' ? 'sede' : 'servicio'
+      const actorId = auth.profile?.id
+      if (saved.activo && actorId) {
+        await saveClientSetup(actorId, saved.id, { step }).catch(() => {
+          notifications.show('No se pudo guardar el avance de la guía en este navegador.', 'warning')
+        })
+      }
+      await router.push({ name: 'client-detail', params: { id: saved.id }, query: saved.activo ? { configurar: step } : {} })
+    }
   } catch (error) {
     if (error instanceof ApiClientError && error.code === 'VERSION_CONFLICT' && editingId.value) {
       store.upsertClient(await getClient(editingId.value))

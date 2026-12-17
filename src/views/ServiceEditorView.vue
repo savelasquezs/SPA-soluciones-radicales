@@ -15,12 +15,16 @@ import { useAdminServicesStore } from '@/stores/adminServices'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationsStore } from '@/stores/notifications'
 import { createAdminService, fetchServiceCommand, updateAdminService } from '@/services/adminServicesService'
-import { clearAdminServiceDraft, loadAdminServiceDraft, saveAdminServiceDraft, type AdminServiceDraft } from '@/services/draftService'
+import { clearAdminServiceDraft, loadAdminServiceDraft, saveAdminServiceDraft, saveClientSetup, type AdminServiceDraft } from '@/services/draftService'
 import { draftToServiceInput, emptyServiceDraft, isServiceId, isZonedInstant, scheduleFromDraft, scheduleToDraft, serviceToDraft, suggestReinforcement, toBogotaInput, validateServiceInput } from '@/helpers/adminServices'
-import type { AdminService, ServiceEditorDraft, UpcomingService } from '@/types/adminServices'
+import type { AdminService, ServiceEditorDraft, ServiceSite, ServiceWorkspace, UpcomingService } from '@/types/adminServices'
 
 const route=useRoute(), router=useRouter(), store=useAdminServicesStore(), auth=useAuthStore(), notifications=useNotificationsStore()
 const editing=computed(()=>route.name==='admin-service-edit')
+const guided=computed(()=>!editing.value && route.query.primeraVisita==='1')
+const guidedClientId=computed(()=>typeof route.query.clientId==='string' ? route.query.clientId : '')
+const guidedSiteId=computed(()=>typeof route.query.sedeId==='string' ? route.query.sedeId : '')
+const fixedSiteId=ref('')
 const record=ref<AdminService | null>(null), upcoming=ref<UpcomingService | null>(null)
 const draft=ref<ServiceEditorDraft>(emptyServiceDraft()), baseline=ref(''), confirmed=ref(false)
 const loading=ref(true), loadError=ref(''), completed=ref(false), reloadOpen=ref(false), renderVersion=ref(0)
@@ -33,7 +37,7 @@ const title=computed(()=>editing.value ? 'Editar servicio' : upcoming.value ? 'A
 const conflictClientName=computed(()=>store.options?.sedes.find(site=>site.id===draft.value.sedeId)?.clienteNombre ?? record.value?.clienteNombre ?? upcoming.value?.clienteNombre ?? '')
 let generation=0, saveTimer: ReturnType<typeof setTimeout> | undefined, draftWrites: Promise<void>=Promise.resolve()
 onBeforeUnmount(()=>{ generation++; if(saveTimer) clearTimeout(saveTimer) })
-watch(()=>`${String(route.name)}:${String(route.params.id ?? '')}:${String(route.query.upcomingId ?? '')}`,()=>{ void load() },{ immediate:true })
+watch(()=>[route.name,route.params.id,route.query.upcomingId,route.query.sedeId,route.query.start,guided.value,guidedClientId.value],()=>{ void load() },{ immediate:true })
 watch([draft,confirmed,operationId],()=>{
   if(saveTimer) clearTimeout(saveTimer)
   if(loading.value || editing.value || completed.value || !auth.profile?.id || !dirty.value) return
@@ -43,7 +47,29 @@ function returnTo(): string {
   const value=route.query.returnTo
   return typeof value==='string' && /^\/(?:servicios(?:\/[0-9a-f-]{36})?|agenda|clientes\/[0-9a-f-]{36}(?:\/sedes\/[0-9a-f-]{36})?)(?:\?|$)/i.test(value) ? value : '/servicios'
 }
-function back(): void { void router.push(returnTo()) }
+function guidedDestination(history = false) {
+  const query = history ? { tab: 'history' } : { configurar: 'servicio' }
+  return guidedSiteId.value
+    ? { name: 'site-detail', params: { id: guidedClientId.value, siteId: guidedSiteId.value }, query }
+    : { name: 'client-detail', params: { id: guidedClientId.value }, query }
+}
+
+function back(): void {
+  if (guided.value && isServiceId(guidedClientId.value) && (!guidedSiteId.value || isServiceId(guidedSiteId.value))) {
+    void router.replace(guidedDestination())
+  } else void router.push(returnTo())
+}
+
+function findGuidedSite(workspace: ServiceWorkspace): ServiceSite | undefined {
+  return workspace.sedes.find(site => site.clientId === guidedClientId.value && (guidedSiteId.value
+    ? site.id === guidedSiteId.value && site.tipoSede === 'NEGOCIO'
+    : site.tipoSede === 'RESIDENCIAL'))
+}
+
+async function finishGuidedService(actorId?: string): Promise<void> {
+  if (actorId) await saveClientSetup(actorId, guidedClientId.value, null).catch(() => undefined)
+  await router.replace(guidedDestination(true))
+}
 async function persistDraft(): Promise<void> {
   if(editing.value || completed.value || !auth.profile?.id) return
   const stamp=generation
@@ -58,32 +84,53 @@ async function clearDraft(actorId: string, context: string): Promise<void> {
   await draftWrites.catch(()=>undefined)
   await clearAdminServiceDraft(actorId,context)
 }
-async function load(force=false): Promise<void> {
+async function load(force=false, discardDraft=false): Promise<void> {
   const current=++generation
   if(saveTimer) clearTimeout(saveTimer)
   loading.value=true; loadError.value=''; reloadOpen.value=false; draftStatus.value=''
   try {
-    const workspace=await store.loadOptions(force)
+    let workspace=await store.loadOptions(force)
+    if(current!==generation) return
     const id=String(route.params.id ?? ''), upcomingId=String(route.query.upcomingId ?? ''), actorId=auth.profile?.id
     if(upcomingId && !isServiceId(upcomingId)) throw new Error('La próxima visita no es válida.')
-    draftContext.value=upcomingId || 'new'
+    let guidedSite: ServiceSite | undefined
+    fixedSiteId.value=''
+    if(guided.value) {
+      if(upcomingId || !isServiceId(guidedClientId.value) || (route.query.sedeId !== undefined && !isServiceId(guidedSiteId.value))) {
+        throw new Error('El destino de la primera visita no es válido.')
+      }
+      guidedSite=findGuidedSite(workspace)
+      if(!guidedSite && !force) {
+        workspace=await store.loadOptions(true)
+        if(current!==generation) return
+        guidedSite=findGuidedSite(workspace)
+      }
+      if(!guidedSite) throw new Error('La sede de la primera visita ya no está disponible para programar servicios.')
+      fixedSiteId.value=guidedSite.id
+    }
+    const context=guidedSite ? `primera-sede:${guidedSite.id}` : upcomingId || 'new'
+    draftContext.value=context
     let local: AdminServiceDraft | null=null
     if(!editing.value && actorId) {
-      try { local=await loadAdminServiceDraft(actorId,draftContext.value) }
+      try { local=await loadAdminServiceDraft(actorId,context) }
       catch { draftStatus.value='El guardado local no está disponible en este navegador.' }
+      if(current!==generation) return
+      if(guidedSite && local?.draft.sedeId!==guidedSite.id) local=null
       if(local) {
         const saved=await fetchServiceCommand(local.requestId)
         if(current!==generation) return
         if(saved.result) {
           store.applyMutation(saved.result,true); completed.value=true
-          await clearDraft(actorId,draftContext.value)
+          await clearDraft(actorId,context).catch(()=>undefined)
+          if(current!==generation) return
           const principal=saved.result.services.find(service=>service.tipoServicio==='PRINCIPAL')
           notifications.show('Esta operación ya se había guardado. No se creó un duplicado.','info')
-          await router.replace(principal ? { name:'service-detail',params:{ id:principal.id } } : returnTo())
+          if(guidedSite) await finishGuidedService(actorId)
+          else await router.replace(principal ? { name:'service-detail',params:{ id:principal.id } } : returnTo())
           return
         }
       }
-      if(force) { await clearDraft(actorId,draftContext.value); local=null }
+      if(discardDraft || (force && !guidedSite)) { await clearDraft(actorId,context); local=null }
     }
     const [service,proposal]=await Promise.all([
       editing.value ? store.ensureService(id,force) : Promise.resolve(null),
@@ -95,7 +142,7 @@ async function load(force=false): Promise<void> {
     if(proposal?.estado==='NO_DESEA') throw new Error('Esta propuesta está marcada como No desea. Actualiza primero su seguimiento.')
     record.value=service; upcoming.value=proposal
     const siteId=proposal?.sedeId ?? (typeof route.query.sedeId==='string' ? route.query.sedeId : '')
-    const site=workspace.sedes.find(item=>item.id===siteId)
+    const site=guidedSite ?? workspace.sedes.find(item=>item.id===siteId)
     draft.value=service ? serviceToDraft(service) : emptyServiceDraft(site)
     const slotStart=route.query.start
     if(!service && !proposal && typeof slotStart==='string' && isZonedInstant(slotStart) && new Date(slotStart).getTime()>Date.now()) {
@@ -120,6 +167,10 @@ async function load(force=false): Promise<void> {
 const parsedSchedule = scheduleFromDraft
 async function save(): Promise<void> {
   if(completed.value || saving.value || loading.value) return
+  if(guided.value && (!fixedSiteId.value || draft.value.sedeId!==fixedSiteId.value)) {
+    notifications.show('Selecciona la sede desde la configuración del cliente.','error')
+    return
+  }
   const invalidDate=document.querySelector<HTMLElement>('#admin-service-form .date-time-control input[aria-invalid="true"]')
   if(invalidDate) { invalidDate.focus(); notifications.show('Revisa las fechas y horas antes de guardar.','error'); return }
   const isResidential=store.options?.sedes.some(site=>site.id===draft.value.sedeId && site.tipoSede==='RESIDENCIAL') || record.value?.tipoSede==='RESIDENCIAL'
@@ -141,7 +192,8 @@ async function save(): Promise<void> {
     store.applyMutation(result,!record.value)
     completed.value=true; baseline.value=serialize()
     if(!editing.value && actorId) await clearDraft(actorId,context).catch(()=>{ notifications.show('El servicio está guardado. No se pudo limpiar el borrador local.','warning') })
-    await router.push(returnTo())
+    if(guided.value) await finishGuidedService(actorId)
+    else await router.push(returnTo())
   },record.value ? 'Servicio actualizado. Calendar se sincronizará en segundo plano.' : 'Servicio creado. Calendar se sincronizará en segundo plano.')
 }
 </script>
@@ -154,10 +206,10 @@ async function save(): Promise<void> {
       <ServiceSaveFeedback :error="errorMessage" :conflict="conflict" :overlaps="overlaps" :overlap-open="overlapOpen" :saving="saving" :technicians="store.options.tecnicos" :current-client-name="conflictClientName" :current-service-is-new="!editing" :schedules="[parsedSchedule(draft.programacion),...(draft.refuerzo ? [parsedSchedule(draft.refuerzo)] : [])]" @reload="reloadOpen=true" @accept="acceptOverlap" @cancel="cancelOverlap" />
       <small v-if="draftStatus" class="svc-muted" role="status">{{ draftStatus }}</small>
       <div v-if="upcoming" class="svc-notice"><BaseCheckbox v-model="confirmed" name="service-client-confirmed" label="El cliente confirmó la fecha y la hora de esta visita" required :disabled="saving || completed" :error="errors.confirmed" /></div>
-      <ServiceForm :key="renderVersion" v-model="draft" :workspace="store.options" :record="record" :disabled="saving || completed" :errors="errors" @submit="save" @changed="clearValidation" />
+      <ServiceForm :key="renderVersion" v-model="draft" :workspace="store.options" :record="record" :fixed-site="guided" :disabled="saving || completed" :errors="errors" @submit="save" @changed="clearValidation" />
       <div class="svc-dialog-actions"><BaseButton size="compact" variant="secondary" :disabled="saving" @click="back">Volver</BaseButton><BaseButton type="submit" form="admin-service-form" size="compact" :loading="saving" :disabled="conflict || completed">{{ record ? 'Guardar cambios' : 'Agendar servicio' }}</BaseButton></div>
     </template>
     <ConfirmDialog :open="confirmOpen" title="Salir sin guardar" message="Los cambios no se guardarán como servicio." confirm-label="Salir" danger @confirm="confirmDiscard" @cancel="cancelDiscard" />
-    <ConfirmDialog :open="reloadOpen" title="Revisar versión actual" message="Se reemplazará el borrador por los datos guardados. Los cambios de otra persona no se sobrescribirán." confirm-label="Cargar versión actual" @confirm="load(true)" @cancel="reloadOpen=false" />
+    <ConfirmDialog :open="reloadOpen" title="Revisar versión actual" message="Se reemplazará el borrador por los datos guardados. Los cambios de otra persona no se sobrescribirán." confirm-label="Cargar versión actual" @confirm="load(true,true)" @cancel="reloadOpen=false" />
   </ServicePage>
 </template>
