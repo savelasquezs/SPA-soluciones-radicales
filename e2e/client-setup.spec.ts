@@ -129,15 +129,20 @@ async function fillSite(page: Page): Promise<void> {
   await form.getByRole('textbox', { name: 'Celular', exact: true }).fill('3001234567')
 }
 
+async function resumeSetupAfterReload(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Salir', exact: true }).click()
+  await expect(page).toHaveURL(url => url.pathname === `/clientes/${ids.client}` && !url.searchParams.has('configurar'))
+  await page.reload()
+  await page.getByRole('button', { name: 'Continuar configuración' }).click()
+}
+
 test('guía Negocio desde la plantilla hasta agendar en la sede creada', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const api = await setup(page, 'validation')
   await createBusiness(page, true)
   const siteVehicles = page.getByRole('checkbox', { name: 'Maneja vehículos' })
   await expect(siteVehicles).toBeChecked()
-  await page.getByRole('button', { name: 'Salir', exact: true }).click()
-  await page.reload()
-  await page.getByRole('button', { name: 'Continuar configuración' }).click()
+  await resumeSetupAfterReload(page)
   await expect(siteVehicles).toBeChecked()
   await fillSite(page)
   await page.getByLabel('Plantilla de áreas').selectOption(ids.template)
@@ -158,9 +163,7 @@ test('guía Negocio desde la plantilla hasta agendar en la sede creada', async (
   }
   await page.getByRole('button', { name: 'Continuar', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Registra los vehículos de la sede' })).toBeVisible()
-  await page.getByRole('button', { name: 'Salir', exact: true }).click()
-  await page.reload()
-  await page.getByRole('button', { name: 'Continuar configuración' }).click()
+  await resumeSetupAfterReload(page)
   for (const plate of ['ABC123', 'DEF456']) {
     await page.getByRole('button', { name: 'Agregar vehículo' }).click()
     const dialog = page.getByRole('dialog', { name: 'Agregar vehículo' })
