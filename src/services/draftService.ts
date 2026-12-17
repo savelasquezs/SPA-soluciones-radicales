@@ -1,5 +1,5 @@
 import type { ServiceEditorDraft } from '@/types/adminServices'
-import { isServiceId } from '@/helpers/adminServices'
+import { isServiceId, isZonedInstant } from '@/helpers/adminServices'
 
 async function draftDatabase() {
   return (await import('@/services/offlineDatabase')).offlineDatabase
@@ -17,7 +17,10 @@ export interface AdminServiceDraft {
 }
 function key(actorId: string, context: string): string {
   const contextId = context.startsWith('primera-sede:') ? context.slice('primera-sede:'.length) : context
-  if (!isServiceId(actorId) || (context!=='new' && !isServiceId(contextId))) throw new Error('El contexto del borrador no es válido.')
+  const validContext = context.startsWith('agenda:')
+    ? isZonedInstant(context.slice('agenda:'.length))
+    : context === 'new' || isServiceId(contextId)
+  if (!isServiceId(actorId) || !validContext) throw new Error('El contexto del borrador no es válido.')
   return `admin-service:${actorId}:${context}`
 }
 export async function loadAdminServiceDraft(actorId: string, context: string): Promise<AdminServiceDraft | null> {

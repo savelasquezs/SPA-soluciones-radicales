@@ -29,13 +29,13 @@ Al ingresar en una semana, se selecciona hoy si pertenece a ella; si no, el prim
 
 - Los días e indicadores cuentan los servicios por fecha de inicio programado en Bogotá, sin duplicar servicios nocturnos; la lista indica la fecha de finalización si cruza medianoche.
 - Pulsar un servicio Programado abre la reprogramación rápida existente. Pulsar uno Finalizado o Cancelado abre su detalle. No se anuncia arrastrar con el dedo; el drag-and-drop con mouse permanece en escritorio y exige confirmación.
-- Crear desde la fecha elegida precarga el formulario existente y el enlace de regreso conserva el día elegido. Si la fecha no permite programar una visita futura, se usa el formulario normal.
+- Crear desde la fecha elegida precarga el formulario existente y el enlace de regreso conserva el día elegido. Si ya pasaron las horas de ese día, se pide elegir otro.
 - Para garantizar indicadores completos, Semana descarga las páginas adicionales cuando el total supera los 100 servicios de la primera página; las lecturas siguen siendo cancelables cuando cambian fecha, filtros o sesión.
 - En 320 px, la franja de días puede desplazarse horizontalmente de forma independiente, nunca la página completa. El calendario de escritorio conserva sus siete columnas originales.
 
 ## Agenda semanal interactiva
 
-- La vista **Semana** permite crear un Servicio pulsando el espacio del día/hora o el signo + del encabezado. Se abre el formulario existente con hora de Bogotá precargada; no hay reserva hasta confirmar el formulario. Un borrador local anterior tiene prioridad y se identifica al recuperarse.
+- Al pulsar una franja futura en **Semana**, el formulario recibe la fecha y hora de Bogotá que muestra la agenda, con intervalos de 15 minutos. Las franjas pasadas no abren el formulario. El signo + propone una hora futura dentro del día elegido. Cada franja guarda su propio borrador, que se puede recuperar al volver a ella. El servicio queda programado al confirmar el formulario.
 - Cada bloque muestra hora, Cliente y Sede. Pulsarlo abre **Reprogramar**, incluyendo equipo, duración y, para un Principal con Refuerzo Programado, la fecha del Refuerzo. El acceso a detalle permite la edición completa. Los servicios que ya no están Programados son de consulta y no admiten arrastre.
 - En escritorio, los bloques **Programados** se arrastran de una columna/hora a otra de la misma semana, ajustando a intervalos de **15 minutos**. Soltar muestra una confirmación con fecha y hora anterior y propuesta; **Cancelar** no envía ninguna mutación y conserva el registro original.
 - Confirmar reutiliza la reprogramación autoritativa con versión e idempotencia, conserva duración, técnicos, cobro y productos. Arrastrar un Principal no mueve silenciosamente su Refuerzo; se informa y la edición rápida permite modificar ambos en una transacción cuando así se requiera.

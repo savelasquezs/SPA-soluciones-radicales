@@ -93,6 +93,8 @@ async function load(force=false, discardDraft=false): Promise<void> {
     if(current!==generation) return
     const id=String(route.params.id ?? ''), upcomingId=String(route.query.upcomingId ?? ''), actorId=auth.profile?.id
     if(upcomingId && !isServiceId(upcomingId)) throw new Error('La próxima visita no es válida.')
+    const slotStart = !editing.value && !guided.value && !upcomingId ? route.query.start : undefined
+    if (slotStart !== undefined && !isZonedInstant(slotStart)) throw new Error('La fecha y hora de la agenda no son válidas.')
     let guidedSite: ServiceSite | undefined
     fixedSiteId.value=''
     if(guided.value) {
@@ -108,7 +110,8 @@ async function load(force=false, discardDraft=false): Promise<void> {
       if(!guidedSite) throw new Error('La sede de la primera visita ya no está disponible para programar servicios.')
       fixedSiteId.value=guidedSite.id
     }
-    const context=guidedSite ? `primera-sede:${guidedSite.id}` : upcomingId || 'new'
+    const context = guidedSite ? `primera-sede:${guidedSite.id}`
+      : slotStart ? `agenda:${new Date(slotStart).toISOString()}` : upcomingId || 'new'
     draftContext.value=context
     let local: AdminServiceDraft | null=null
     if(!editing.value && actorId) {
@@ -130,7 +133,7 @@ async function load(force=false, discardDraft=false): Promise<void> {
           return
         }
       }
-      if(discardDraft || (force && !guidedSite)) { await clearDraft(actorId,context); local=null }
+      if(discardDraft || (force && !guidedSite && !slotStart)) { await clearDraft(actorId,context); local=null }
     }
     const [service,proposal]=await Promise.all([
       editing.value ? store.ensureService(id,force) : Promise.resolve(null),
@@ -144,8 +147,7 @@ async function load(force=false, discardDraft=false): Promise<void> {
     const siteId=proposal?.sedeId ?? (typeof route.query.sedeId==='string' ? route.query.sedeId : '')
     const site=guidedSite ?? workspace.sedes.find(item=>item.id===siteId)
     draft.value=service ? serviceToDraft(service) : emptyServiceDraft(site)
-    const slotStart=route.query.start
-    if(!service && !proposal && typeof slotStart==='string' && isZonedInstant(slotStart) && new Date(slotStart).getTime()>Date.now()) {
+    if (slotStart) {
       draft.value.programacion.inicioProgramado=toBogotaInput(slotStart)
       if(site?.manejaRefuerzo) draft.value.refuerzo=scheduleToDraft(suggestReinforcement(scheduleFromDraft(draft.value.programacion)))
     }

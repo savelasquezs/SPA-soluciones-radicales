@@ -1,5 +1,5 @@
 import { describe,expect,it } from 'vitest'
-import { layoutServiceDay,serviceWeekBounds,snapServiceWeekMinute,serviceWeekInstantAt,serviceWeekDayRecords,serviceWeekDayCounts,preferredServiceWeekDay } from './serviceWeek'
+import { defaultServiceWeekStart,layoutServiceDay,serviceWeekBounds,snapServiceWeekMinute,serviceWeekInstantAt,serviceWeekDayRecords,serviceWeekDayCounts,preferredServiceWeekDay } from './serviceWeek'
 import type { AdminService } from '../types/adminServices'
 
 function record(id: string,start: string,end: string): AdminService {
@@ -44,8 +44,17 @@ describe('interactive week scheduling',()=>{
   })
   it('creates timezone-aware Bogotá instants and rejects invalid slots',()=>{
     expect(serviceWeekInstantAt('2030-10-07',9*60+15)).toBe('2030-10-07T14:15:00.000Z')
+    expect(serviceWeekInstantAt('2030-10-07',20*60+45)).toBe('2030-10-08T01:45:00.000Z')
     expect(serviceWeekInstantAt('2030-10-07',24*60)).toBe('')
     expect(serviceWeekInstantAt('2030-02-30',9*60)).toBe('')
+  })
+  it('suggests a future start on the selected day, including the last available slot', () => {
+    const day = '2030-10-07'
+    expect(defaultServiceWeekStart(day, new Date('2030-10-07T11:00:00Z'))).toBe('2030-10-07T14:00:00.000Z')
+    expect(defaultServiceWeekStart(day, new Date('2030-10-08T03:29:00Z'))).toBe('2030-10-08T04:00:00.000Z')
+    expect(defaultServiceWeekStart(day, new Date('2030-10-08T04:31:00Z'))).toBe('2030-10-08T04:45:00.000Z')
+    expect(defaultServiceWeekStart(day, new Date('2030-10-08T04:45:00Z'))).toBe('')
+    expect(defaultServiceWeekStart(day, new Date('2030-10-08T05:00:00Z'))).toBe('')
   })
 })
 

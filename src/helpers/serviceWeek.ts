@@ -91,6 +91,18 @@ export function serviceWeekInstantAt(date: string, minute: number): string {
 }
 
 
+export function defaultServiceWeekStart(date: string, now = new Date()): string {
+  const today = todayBogota(now)
+  if (date < today) return ''
+  if (date > today) return serviceWeekInstantAt(date, 9 * 60)
+
+  const currentMinute = minuteOfDay(now.toISOString())
+  const lastSlot = 23 * 60 + 45
+  if (currentMinute >= lastSlot) return ''
+  const suggestedMinute = Math.ceil((currentMinute + 30) / 15) * 15
+  return serviceWeekInstantAt(date, Math.max(9 * 60, Math.min(lastSlot, suggestedMinute)))
+}
+
 /** Group by the service START date in Bogotá, including overnight services only once. */
 export function serviceWeekDayRecords(records: AdminService[], date: string): AdminService[] {
   return records.filter(record=>localDate(record.inicioProgramado)===date).sort(compareServices)

@@ -605,6 +605,63 @@ test('weekly calendar opens quick rescheduling and prefills creation from an emp
 })
 
 
+test('la franja seleccionada conserva fecha y hora hasta guardar aunque haya un borrador general', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-16T14:00:00Z'))
+  const api = await setup(page)
+  await page.goto('/servicios/nuevo')
+  const startField = page.locator('#programacion-inicio')
+  await startField.fill('16 / 12 / 2026 · 23:00')
+  await startField.blur()
+  await page.getByLabel('Observaciones para la visita').fill('Borrador de otro horario')
+  await expect(page.getByRole('status').filter({ hasText: 'Borrador guardado' })).toBeVisible()
+
+  await page.goto('/agenda?view=week&from=2026-12-14')
+  const slot = page.locator('.svc-week-calendar__slot-target[data-date="2026-12-16"]')
+  const position = { x: 25, y: 126 }
+  await slot.hover({ position })
+  await expect(page.locator('.svc-week-calendar__slot-indicator')).toContainText('10:45')
+  await slot.click({ position })
+  await expect(page).toHaveURL(/\/servicios\/nuevo/)
+  expect(new URL(page.url()).searchParams.get('start')).toBe('2026-12-16T15:45:00.000Z')
+  await expect(startField).toHaveValue('16 / 12 / 2026 · 10:45')
+  await expect(page.getByLabel('Observaciones para la visita')).toHaveValue('')
+  await selectSiteAndTeam(page)
+  await expect(startField).toHaveValue('16 / 12 / 2026 · 10:45')
+  await page.getByRole('button', { name: 'Agendar servicio', exact: true }).first().click()
+  await expect(page).toHaveURL(url => url.pathname === '/agenda')
+  const start = '2026-12-16T15:45:00.000Z'
+  expect(api.calls.find(call => call.path === '/api/admin/services' && call.method === 'POST')?.body?.input.programacion.inicioProgramado).toBe(start)
+  const saved = api.records.find(record => record.inicioProgramado === start)
+  expect(saved).toBeDefined()
+  await expect(page.locator(`.svc-week-calendar__day[data-date="2026-12-16"] [data-service-id="${saved?.id}"]`)).toContainText('10:45')
+
+  await page.goto('/servicios/nuevo')
+  await expect(startField).toHaveValue('16 / 12 / 2026 · 23:00')
+  await expect(page.getByLabel('Observaciones para la visita')).toHaveValue('Borrador de otro horario')
+})
+
+test('la agenda y el formulario impiden programar en una hora que ya pasó', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-17T03:29:00Z'))
+  const api = await setup(page)
+  await page.goto('/agenda?view=week&from=2026-12-14')
+  const slot = page.locator('.svc-week-calendar__slot-target[data-date="2026-12-16"]')
+  const position = { x: 25, y: 126 }
+  await slot.hover({ position })
+  await expect(page.locator('.svc-week-calendar__slot-indicator')).toHaveCount(0)
+  await slot.click({ position })
+  await expect(page.getByText('Esa hora ya pasó. Elige una hora futura.')).toBeVisible()
+  await expect(page).toHaveURL(url => url.pathname === '/agenda')
+  await page.getByRole('button', { name: /^Programar servicio el mié/i }).click()
+  const startField = page.locator('#programacion-inicio')
+  await expect(startField).toHaveValue('16 / 12 / 2026 · 23:00')
+  await selectSiteAndTeam(page)
+  await page.clock.setFixedTime(new Date('2026-12-17T04:01:00Z'))
+  await page.getByRole('button', { name: 'Agendar servicio', exact: true }).first().click()
+  await expect(startField).toHaveAttribute('aria-invalid', 'true')
+  await expect(startField).toHaveValue('16 / 12 / 2026 · 23:00')
+  expect(api.calls.filter(call => call.path === '/api/admin/services' && call.method === 'POST')).toHaveLength(0)
+})
+
 test('mobile service cards are dense and preserve the actions for a programmed visit',async({page},info)=>{
   await setup(page)
   await page.setViewportSize({width:390,height:844})

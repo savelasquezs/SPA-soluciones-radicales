@@ -4,10 +4,12 @@ import { RouterLink } from 'vue-router'
 import { ArrowUpRight, CheckCircle2, CirclePlay, Clock3, Plus, XCircle } from 'lucide-vue-next'
 import { addDateDays, formatServiceDate, todayBogota, toBogotaInput } from '@/helpers/adminServices'
 import { layoutServiceDay, serviceWeekBounds, serviceWeekHours, serviceWeekInstantAt, snapServiceWeekMinute } from '@/helpers/serviceWeek'
+import { useNotificationsStore } from '@/stores/notifications'
 import type { AdminService } from '@/types/adminServices'
 
 const props=withDefaults(defineProps<{ from: string; records: AdminService[]; busy?: boolean; singleDay?: string; returnTo?: string }>(),{ busy:false,singleDay:'' })
-const emit=defineEmits<{ create: [start: string]; open: [record: AdminService]; move: [record: AdminService,start: string] }>()
+const emit=defineEmits<{ create: [start: string]; createDay: [date: string]; open: [record: AdminService]; move: [record: AdminService,start: string] }>()
+const notifications=useNotificationsStore()
 const WEEK_STATUS: Record<AdminService['estado'], { label: string; icon: typeof Clock3 }> = {
   PROGRAMADO: { label:'Pendiente de realizar',icon:Clock3 },
   EN_PROCESO: { label:'Servicio en proceso',icon:CirclePlay },
@@ -58,21 +60,24 @@ function minuteAt(event: MouseEvent | PointerEvent, grab = 0): number {
   const position=event.clientY-target.getBoundingClientRect().top
   return snapServiceWeekMinute(bounds.value.startMinute+position/HOUR_HEIGHT*60-grab,bounds.value)
 }
-function createAt(date: string, minute: number): void {
-  if(props.busy || date<todayBogota()) return
-  let start=serviceWeekInstantAt(date,minute)
-  if(start && new Date(start).getTime()<=Date.now()) {
-    // A click on an elapsed slot today should prefill a usable future hour.
-    const future=toBogotaInput(new Date(Date.now()+30*60_000).toISOString())
-    const [hours,minutes]=future.slice(11,16).split(':').map(Number)
-    const nextMinute=Math.ceil((hours!*60+minutes!)/15)*15
-    start=serviceWeekInstantAt(future.slice(0,10),Math.min(23*60+45,nextMinute))
+function selectSlot(event: MouseEvent, date: string): void {
+  if (props.busy || date < todayBogota()) return
+  if (event.detail === 0) {
+    emit('createDay', date)
+    return
   }
-  if(start) emit('create',start)
+  const start = serviceWeekInstantAt(date, minuteAt(event))
+  if (Date.parse(start) > Date.now()) emit('create', start)
+  else {
+    createPreview.value = null
+    notifications.show('Esa hora ya pasó. Elige una hora futura.', 'info')
+  }
 }
 function hoverSlot(event: PointerEvent, date: string): void {
-  if(event.pointerType!=='mouse' || dragging.value || props.busy || date<todayBogota()) return
-  createPreview.value={ date,minute:minuteAt(event) }
+  if (event.pointerType !== 'mouse' || dragging.value || props.busy) return
+  const minute = minuteAt(event)
+  const start = serviceWeekInstantAt(date, minute)
+  createPreview.value = Date.parse(start) > Date.now() ? { date, minute } : null
 }
 function pickDropPosition(x: number,y: number): { date:string; minute:number } | null {
   const target=document.elementFromPoint(x,y)
@@ -140,7 +145,7 @@ function duration(record: AdminService): number {
         <div class="svc-week-calendar__gutter" aria-hidden="true"></div>
         <div v-for="day in days" :key="day.date" class="svc-week-calendar__day-heading" :class="{ 'is-today':day.date===todayBogota() }">
           <span>{{ day.label }}</span>
-          <button type="button" class="svc-week-calendar__day-create" :disabled="busy || day.date<todayBogota()" :aria-label="'Programar servicio el '+day.label" title="Programar servicio" @click="createAt(day.date,9*60)">
+          <button type="button" class="svc-week-calendar__day-create" :disabled="busy || day.date<todayBogota()" :aria-label="'Programar servicio el '+day.label" title="Programar servicio" @click="emit('createDay', day.date)">
             <Plus :size="15" aria-hidden="true" />
           </button>
         </div>
@@ -160,7 +165,7 @@ function duration(record: AdminService): number {
             :aria-disabled="busy || day.date<todayBogota()"
             @pointermove="hoverSlot($event,day.date)"
             @pointerleave="createPreview=null"
-            @click="createAt(day.date,minuteAt($event))"
+            @click="selectSlot($event, day.date)"
           ></button>
           <span
             v-if="createPreview?.date===day.date && !dragging"
